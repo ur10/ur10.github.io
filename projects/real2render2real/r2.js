@@ -17,6 +17,7 @@
   }
 
   if (vid && range && btn) {
+    vid.controls = false; // Custom controls enhance the native no-JavaScript fallback.
     var scrubbing = false;
     function setBtn() { btn.textContent = vid.paused ? 'Play' : 'Pause'; btn.setAttribute('aria-pressed', String(!vid.paused)); }
     function phaseAt(t) {
@@ -56,7 +57,11 @@
         });
       }, { threshold: 0.3 }).observe(vid);
     }
-    [btn, range].concat(chips).forEach(function (el) { el.addEventListener('pointerdown', function () { vid.dataset.user = '1'; }); });
+    [btn, range].concat(chips).forEach(function (el) {
+      ['pointerdown', 'keydown'].forEach(function (event) {
+        el.addEventListener(event, function () { vid.dataset.user = '1'; });
+      });
+    });
     setBtn();
   }
 
@@ -109,9 +114,28 @@
       });
     }
     if (reduced) panels.forEach(function (p) { vids(p).forEach(function (v) { v.controls = true; }); });
-    chips.forEach(function (chip) {
+    chips.forEach(function (chip, index) {
+      var panel = panels.find(function (p) { return p.dataset.task === chip.dataset.task; });
+      chip.id = sec.id + '-tab-' + chip.dataset.task;
+      chip.tabIndex = chip.getAttribute('aria-selected') === 'true' ? 0 : -1;
+      if (panel) {
+        panel.id = sec.id + '-panel-' + chip.dataset.task;
+        panel.setAttribute('aria-labelledby', chip.id);
+        chip.setAttribute('aria-controls', panel.id);
+      }
+      chip.addEventListener('keydown', function (event) {
+        var next;
+        if (event.key === 'ArrowRight') next = (index + 1) % chips.length;
+        if (event.key === 'ArrowLeft') next = (index + chips.length - 1) % chips.length;
+        if (event.key === 'Home') next = 0;
+        if (event.key === 'End') next = chips.length - 1;
+        if (next === undefined) return;
+        event.preventDefault();
+        chips[next].focus();
+        chips[next].click();
+      });
       chip.addEventListener('click', function () {
-        chips.forEach(function (c) { var on = c === chip; c.classList.toggle('on', on); c.setAttribute('aria-selected', String(on)); });
+        chips.forEach(function (c) { var on = c === chip; c.classList.toggle('on', on); c.setAttribute('aria-selected', String(on)); c.tabIndex = on ? 0 : -1; });
         panels.forEach(function (p) {
           p.hidden = p.dataset.task !== chip.dataset.task;
           if (!p.hidden && reduced) vids(p).forEach(function (v) { if (v.preload === 'none') { v.preload = 'metadata'; v.load(); } });
@@ -140,6 +164,10 @@
     }
     if (opened) requestAnimationFrame(function () { target.scrollIntoView(); });
   }
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[href^="#"]');
+    if (link && link.hash === location.hash) reveal();
+  });
   window.addEventListener('hashchange', reveal);
   reveal();
 })();
@@ -185,3 +213,10 @@
   }
   mark();
 })();
+
+// Stop manually played videos when their technical section is collapsed.
+document.querySelectorAll('.r2-dive').forEach(function (detail) {
+  detail.addEventListener('toggle', function () {
+    if (!detail.open) detail.querySelectorAll('video').forEach(function (video) { video.pause(); });
+  });
+});

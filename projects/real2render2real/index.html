@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>From a Human Demonstration to Robot Training Data | Utkarsh Rai</title>
-<meta name="description" content="A reusable real-to-sim data pipeline: turn a workspace scan and a human demonstration into varied robot training data. Explore three task examples, trajectory interpolation, scene perturbations, obstacle repair, robot retargeting, and the ML models behind them." />
+<meta name="description" content="Turn one human demonstration into robot training data. Explore scene calibration, object tracking, and obstacle-aware trajectory repair, with controlled policy results in a rendered twin." />
 <link rel="canonical" href="https://ur10.github.io/projects/real2render2real/" />
 <meta property="og:title" content="Real2Render: A Reusable Pipeline for Robot Training Data" />
 <meta property="og:description" content="Bootstrap robot learning with minimal real data: one reusable pipeline, three task examples, configurable augmentation, and a practical starting path." />
@@ -18,9 +18,10 @@
 <link rel="stylesheet" href="../../styles.css?v=20261103" />
 <link rel="stylesheet" href="r2.css?v=20261122-pipeline" />
 <link rel="stylesheet" href="../../site.css?v=20261126" />
+<link rel="stylesheet" href="overview.css?v=20261207-demo" />
 <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml" />
 </head>
-<body class="r2-page">
+<body class="r2-page r2-readable">
 <a class="skip" href="#main">Skip to content</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
@@ -48,71 +49,85 @@
   </div>
 </header>
 
-<main id="main">
-  <header class="p-header">
-    <h1 class="p-title">Real2Render: From a Human Demonstration to Robot Training Data</h1>
-    <p class="p-sub">3D reconstruction · Synthetic demonstrations · Trajectory optimization · Imitation learning</p>
-    <p class="p-authors"><a href="../../">Utkarsh Rai</a></p>
-    <p class="p-affil">Northeastern University · built on <a href="https://arxiv.org/abs/2505.09601">Real2Render2Real</a> (Yu et al., 2025)</p>
-    <p class="p-scope"><span class="scope data">Real capture: phone scan + 2× RealSense</span><span class="scope render">Rendered kinematic twin</span></p>
-    <div class="pills">
-      <a class="pill" href="https://github.com/ur10/real2render2real-ur5e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>Code</a>
-      <a class="pill" href="#r2-pipeline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>Video</a>
-      <a class="pill" href="#start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Use it for your task</a>
+<main id="main" class="r2-summary-page">
+  <header class="r2-intro" id="overview">
+    <p class="r2-eyebrow">Robot learning · From real capture to synthetic data</p>
+    <h1 class="r2-project-title"><span>Real</span>2Render</h1>
+    <p class="r2-tagline">One human demonstration. Hundreds of robot examples.</p>
+    <div class="r2-hero-feature">
+      <div class="r2-hero-copy">
+    <p class="r2-intro-copy" id="h-r2-overview">Turn a phone scan and a human demonstration into varied robot training data—with new starting positions, new viewpoints and paths around obstacles.</p>
+    <p class="r2-byline"><a href="../../">Utkarsh Rai</a> · Northeastern University</p>
+    <div class="r2-actions">
+      <a class="r2-button" href="https://github.com/ur10/real2render2real-ur5e">View code</a>
+      <a class="r2-button r2-button-secondary" href="#r2-pipeline">Watch the walkthrough</a>
+      <a class="r2-hero-link" href="#replay">Explore the interactive 3D replay</a>
     </div>
-    <p class="jump"><a href="#results">Results</a><a href="#contributions">Contributions</a><a href="#repair">Obstacle repair</a><a href="#features">Variations</a><a href="#replay">3D replay</a><a href="#method">Engineering</a></p>
+      </div>
+      <figure class="r2-hero-reconstruction" id="scene-reconstruction">
+        <div class="r2-scene-label"><span>Reconstruct the real workspace</span><span>Gaussian-splat orbit</span></div>
+        <video id="r2-scene-orbit" controls data-loop loop muted playsinline preload="metadata" poster="media/splat_orbit.jpg" aria-label="Orbit around the Gaussian-splat reconstruction of the real bench, followed by a comparison with a real camera image">
+          <source src="media/splat_orbit.mp4" type="video/mp4">
+        </video>
+        <figcaption><strong>Built from a phone video.</strong><span>COLMAP camera poses · 3D Gaussian Splatting</span></figcaption>
+      </figure>
+    </div>
+    <nav class="r2-jump" aria-label="Project sections">
+      <a href="#results">Results</a><a href="#workflow">How it works</a><a href="#technical-details">Technical details &amp; demos</a>
+    </nav>
   </header>
 
-  <div class="keyresult">
-    <div class="keyresult-top">
-      <div class="kr render"><span class="num">3% → 94%</span><span class="lab">clean-scene task success: one human demonstration vs. 400 generated rollouts</span></div>
-      <span class="kr-sep" aria-hidden="true"></span>
-      <div class="kr render"><span class="num">4% → 85%</span><span class="lab">obstacle-scene task success: filtered vs. trajectory-repaired demonstrations</span></div>
-    </div>
-    <dl class="qa">
-      <div><dt>Question</dt><dd>Does generated, repaired demonstration data teach a visuomotor policy what one human demonstration cannot?</dd></div>
-      <div><dt>Setting</dt><dd>Closed-loop policy in the rendered, kinematic twin of the UR5e bench</dd></div>
-      <div><dt>Measurement</dt><dd>Cube placed on the goal fixture without touching the bottle, 96 clean + 96 blocked held-out scenes</dd></div>
-      <div><dt>Comparators</dt><dd>Original demonstration; 25/100/400 generated rollouts; filtered vs. repaired obstacle scenes</dd></div>
-    </dl>
-  </div>
-
-  <section class="p-section p-col" aria-labelledby="h-r2-overview">
-    <h2 class="p-h" id="h-r2-overview">Overview</h2>
-    <p>Collecting robot demonstrations across varied scenes and object configurations is expensive. I implemented and extended a Real2Render2Real-style pipeline that turns a real-world visual demonstration into executable robot trajectories and synthetic training data, and packaged it as a reusable starting point for new tasks.</p>
-    <p>My contributions include geometric scene-to-robot calibration, robust multi-view object tracking, collision-aware trajectory repair, and adapting the pipeline to multiple objects and robot embodiments.</p>
-  </section>
-
-<div class="page">
-    <p class="layer">Outcome</p>
-
-    <section class="r2-block" id="r2-video" aria-labelledby="h-str">
-      <video id="r2-trip" class="r2-trip" muted playsinline loop preload="metadata" poster="media/triptych.jpg" data-tall="media/triptych_tall" aria-label="Real demo, tracked cube and rendered robot replay, side by side">
+  <section class="r2-demo" id="r2-video" aria-labelledby="h-str">
+    <div class="r2-section-heading"><p class="r2-eyebrow">From capture to training</p><h2 id="h-str">The same task, in three views.</h2></div>
+    <video controls id="r2-trip" class="r2-trip" muted playsinline loop preload="metadata" poster="media/triptych.jpg" data-tall="media/triptych_tall" aria-label="Real demo, tracked cube and rendered robot replay, side by side">
         <source src="media/triptych.mp4" type="video/mp4">
       </video>
       <div class="r2-ctl">
         <button id="r2-play" type="button" aria-pressed="false">Play</button>
         <input id="r2-range" type="range" min="0" max="1000" value="0" aria-label="Scrub through the demonstration">
       </div>
-      <div class="r2-chips" role="group" aria-label="Jump to phase">
-        <button class="r2-chip on" type="button" data-t="0">Reach</button>
-        <button class="r2-chip" type="button" data-t="1.0">Grasp</button>
-        <button class="r2-chip" type="button" data-t="1.27">Carry</button>
-        <button class="r2-chip" type="button" data-t="3.7">Place</button>
-        <button class="r2-chip" type="button" data-t="3.97">Retreat</button>
-      </div>
-      <div class="story-caption"><b>Watch one task become robot data.</b> A person moves the cube between two fixtures. The middle view shows the recovered object pose. The final view shows a robot model reproducing that movement.</div>
-      <h2 id="h-str" class="r2-h">Teach the task once. Generate the variations.</h2>
-      <p class="r2-lead">A robot needs examples of what to do when the object starts somewhere new or something blocks its path. Collecting each example by steering a physical robot takes time. This project starts with one recorded human demonstration per task and generates new robot demonstrations computationally.</p>
-      <div class="story-grid">
-        <div><span class="story-label">INPUT</span><h3>A real workspace and a human example</h3><p>A phone scan captures the bench. Two calibrated cameras record a person moving an object to its goal.</p></div>
-        <div><span class="story-label">OUTPUT</span><h3>A dataset of robot demonstrations</h3><p>The pipeline plans robot motion and renders camera images paired with joint targets, under varied starts and scene conditions.</p></div>
-        <div><span class="story-label">PURPOSE</span><h3>Bootstrap your own robot-learning task</h3><p>Reuse the pipeline and choose the variations your training needs, reducing repeated real-world collection and setup work.</p></div>
-      </div>
-      <p class="r2-note"><b>Where the learned models fit:</b> for all three tasks, COLMAP and Gaussian splatting reconstruct the real bench from a phone video, and calibration puts that reconstruction in the robot&rsquo;s coordinate frame. For the cube, GARField (trained on SAM masks) and DiG (DINOv2 features) make the object selectable, and SuGaR turns its Gaussians into the mesh that the tracker and the simulator both use. The tape roll and nut were never scanned and were recorded in colour only, so they are measured shapes fitted to their silhouettes in both cameras. <a href="#h-models">See the model stack, task by task</a>.</p>
-    </section>
 
-    <section class="r2-block" id="results" aria-labelledby="h-pol">
+    <p class="r2-caption"><strong>Human demo · Recovered object motion · Robot replay.</strong> The same task, from real capture to generated training data.</p>
+  </section>
+
+  <section class="r2-scan-section" id="results" aria-labelledby="h-results">
+    <div class="r2-section-heading"><p class="r2-eyebrow">Key results</p><h2 id="h-results">Better examples. Better task success.</h2></div>
+    <p class="r2-section-intro">Tested on the cube task with the same policy architecture and 192 held-out scenes: 96 clear routes and 96 blocked by a bottle.</p>
+    <div class="r2-outcomes">
+      <article class="r2-outcome"><h3>New starting positions</h3><p class="r2-metric"><span>3%</span><span class="r2-metric-arrow" aria-label="to">→</span>94%</p><p>Clean-scene success with <strong>400 generated demonstrations</strong>, compared with one demonstration.</p></article>
+      <article class="r2-outcome"><h3>An obstacle on the route</h3><p class="r2-metric"><span>4%</span><span class="r2-metric-arrow" aria-label="to">→</span>85%</p><p>Blocked-scene success with <strong>repaired trajectories</strong>, compared with filtering out invalid examples.</p></article>
+    </div>
+    <p class="r2-scope-note"><strong>Evaluation scope:</strong> closed-loop policy tests in a rendered, kinematic twin. Objects attach to the gripper; contact dynamics and real-robot transfer are not validated here.</p>
+    <a class="r2-text-link" href="#evaluation">Full comparison, sample counts &amp; rollout videos</a>
+  </section>
+
+  <section class="r2-scan-section" id="workflow" aria-labelledby="h-workflow">
+    <div class="r2-section-heading"><p class="r2-eyebrow">How it works</p><h2 id="h-workflow">From a human example to a trained policy.</h2></div>
+    <ol class="r2-workflow">
+      <li><img src="media/step_scan.jpg" alt="Reconstructed workspace" loading="lazy"><h3>Reconstruct</h3><p>Scan the bench and align it with the robot.</p><span>COLMAP · 3D Gaussian Splatting</span></li>
+      <li><img src="media/step_track.jpg" alt="Object pose recovered from camera observations" loading="lazy"><h3>Track</h3><p>Recover the object’s position and orientation.</p><span>Depth ICP · silhouette fitting</span></li>
+      <li><img src="media/step_robot.jpg" alt="Robot motion following the tracked object" loading="lazy"><h3>Plan &amp; repair</h3><p>Find feasible robot motion, including detours.</p><span>Whole-trajectory IK · optimization</span></li>
+      <li><img src="media/step_render.jpg" alt="Rendered observations used for training" loading="lazy"><h3>Render &amp; learn</h3><p>Vary scenes; train on images and joint targets.</p><span>IsaacLab · behavior cloning</span></li>
+    </ol>
+    <a class="r2-text-link" href="#method">Explore the implementation and model stack</a>
+  </section>
+
+  <section class="r2-scan-section" id="features" aria-labelledby="h-features">
+    <div class="r2-section-heading"><p class="r2-eyebrow">Beyond the cube</p><h2 id="h-features">A pipeline that can be adapted.</h2></div>
+    <p class="r2-section-intro">Generate new starts, vary lighting and camera views, insert obstacles, or change the robot. Tape-roll and nut examples demonstrate tracking and planning; the policy evaluation above is for the cube.</p>
+    <div class="r2-example-links">
+      <a href="#r2-tasks"><strong>3 task examples</strong><span>Cube, tape roll and nut</span></a>
+      <a href="#embodiments"><strong>3 robot models</strong><span>UR5e, UR10e and Panda replays</span></a>
+      <a href="#start"><strong>Adapt your own task</strong><span>Setup, inputs and generation commands</span></a>
+    </div>
+  </section>
+
+  <div class="r2-scan-section" id="technical-details" role="region" aria-labelledby="h-details">
+    <div class="r2-section-heading"><p class="r2-eyebrow">Explore further</p><h2 id="h-details">Technical details &amp; interactive demos</h2></div>
+    <p class="r2-section-intro">Open a topic for the methods, evidence and working examples.</p>
+<details class="r2-dive">
+<summary><span><strong>Evaluation & learned policy</strong><span class="r2-dive-description">All six training conditions, exact counts, rollout videos and policy architecture.</span></span></summary>
+<div class="r2-dive-body"><section class="r2-block" id="evaluation" aria-labelledby="h-pol">
       <h2 id="h-pol" class="r2-h">Did the generated data help the robot learn?</h2>
       <p class="r2-lead">Yes, in the cube experiment in the twin. More varied examples helped with new starting positions. Obstacles required another change: the training data needed to show the robot how to take a detour.</p>
       <p class="r2-lead">I kept the policy architecture fixed and evaluated every version on the same 192 held-out scenes: 96 with a clear route and 96 with a bottle blocking it. Success means placing the cube on the goal fixture without intersecting the bottle.</p>
@@ -131,11 +146,11 @@
         </table>
       </div>
       <figure class="r2-fig">
-        <video class="r2-media" autoplay loop muted playsinline preload="metadata" poster="media/policy_clean.jpg" aria-label="Grid of policy rollouts on clean held-out scenes: one row per training set"><source src="media/policy_clean_phone.mp4" type="video/mp4" media="(max-width:720px)"><source src="media/policy_clean.mp4" type="video/mp4"></video>
+        <video controls class="r2-media" loop muted playsinline preload="none" poster="media/policy_clean.jpg" aria-label="Grid of policy rollouts on clean held-out scenes: one row per training set"><source src="media/policy_clean_phone.mp4" type="video/mp4" media="(max-width:720px)"><source src="media/policy_clean.mp4" type="video/mp4"></video>
         <figcaption class="r2-cap">Clean held-out scenes, the same scenes in every row (front camera). Trained on the single demo the policy misses the grasp; with 100 or more generated rollouts it places the cube.</figcaption>
       </figure>
       <figure class="r2-fig">
-        <video class="r2-media" autoplay loop muted playsinline preload="metadata" poster="media/policy_blocked.jpg" aria-label="Grid of policy rollouts with a bottle on the route: one row per training set"><source src="media/policy_blocked_phone.mp4" type="video/mp4" media="(max-width:720px)"><source src="media/policy_blocked.mp4" type="video/mp4"></video>
+        <video controls class="r2-media" loop muted playsinline preload="none" poster="media/policy_blocked.jpg" aria-label="Grid of policy rollouts with a bottle on the route: one row per training set"><source src="media/policy_blocked_phone.mp4" type="video/mp4" media="(max-width:720px)"><source src="media/policy_blocked.mp4" type="video/mp4"></video>
         <figcaption class="r2-cap">Bottle on the route. Policies trained without bottle scenes, or with bottle scenes the filter kept, carry the cube through the bottle; the policy trained with repaired scenes goes over it.</figcaption>
       </figure>
       <div class="r2-stats r2-fig" role="list" style="grid-template-columns:repeat(2,minmax(0,1fr))">
@@ -144,341 +159,25 @@
       </div>
       <p class="r2-lead r2-fig">In this experiment, filtering alone supplied no examples of obstacle avoidance: it keeps only the scenes where the warped motion already misses the bottle, so the policy never sees a detour. Repairing the blocked scenes puts those detours into the data.</p>
     </section>
-
-    <p class="layer">Research story</p>
-
-    <section class="r2-block" id="contributions" aria-labelledby="h-contrib">
-      <h2 id="h-contrib" class="r2-h">Where the original method broke, and what I added</h2>
-      <p class="r2-lead"><a href="https://arxiv.org/abs/2505.09601">Real2Render2Real</a> turns a phone scan and a human video into rendered robot demonstrations. On this bench three steps failed: the phone reconstruction had arbitrary scale and coordinates; the feature-based tracker (RSRD) slid off a 4&nbsp;cm black cube about 25 pixels across; and warped demonstrations that hit a newly added obstacle could only be discarded, so the policy never saw a detour.</p>
-      <div class="contrib">
-        <div class="reused"><h4>Reused</h4><ul>
-          <li><b>Scene reconstruction</b>COLMAP poses and a nerfstudio Gaussian splat from a phone video</li>
-          <li><b>Object assets</b>GARField + SAM and DiG + DINOv2 selection, SuGaR mesh extraction</li>
-          <li><b>Generation and rendering</b>warping the leading 60% of the demonstrated path; IsaacLab rendering</li>
-        </ul></div>
-        <div class="adapted"><h4>Adapted</h4><ul>
-          <li><b>Object tracking</b>RSRD replaced by fused-depth ICP with symmetry-aware smoothing for the cube; two-view silhouette fitting for RGB-only tape and nut</li>
-          <li><b>Robots and tasks</b>UR5e + Robotiq 2F-85 whole-trajectory IK, tape and nut tasks, retargeting to UR10e and Panda</li>
-          <li><b>Randomization</b>lighting, camera pose, table appearance and panoramic background</li>
-        </ul></div>
-        <div class="original"><h4>Original</h4><ul>
-          <li><b>Metric scene-to-robot calibration</b>RealSense views registered in COLMAP, RANSAC + Umeyama into the robot base; scale estimates agree to 0.2%, 4&nbsp;mm median residual</li>
-          <li><b>Collision-aware trajectory repair</b>jaxls Levenberg–Marquardt over collision spheres with grasp and placement segments pinned</li>
-          <li><b>Controlled policy evaluation</b>fixed architecture, the same 192 held-out scenes for every training set, filtering vs. repair</li>
-        </ul></div>
-      </div>
-    </section>
-
-    <section class="r2-block" id="repair" aria-labelledby="h-rep">
-      <h2 id="h-rep" class="r2-h">Feature: add obstacles and generate valid detours</h2>
-      <p class="r2-lead">The human example shows a clear route between the fixtures. If I add a bottle, replaying that same route can carry the object straight through it. Throwing that example away avoids a bad training sample, but it does not show the policy how to go around the bottle.</p>
-      <p class="r2-lead">I added a repair step that searches for a different route while preserving the important parts of the task: picking up the object and placing it at the goal. In the videos, compare the original route on the left with the repaired robot motion on the right. These repaired examples supply the detours that improve the policy&rsquo;s obstacle performance.</p>
-      <div class="r2-chips" role="tablist" aria-label="Choose a task">
-        <button class="r2-chip r2-task on" type="button" role="tab" aria-selected="true" data-task="cube">Cube</button>
-        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="tape">Tape roll</button>
-        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="nut">Nut</button>
-      </div>
-      <div class="r2-task-panels">
-        <div class="r2-task-panel" data-task="cube" role="tabpanel" aria-label="Cube">
-        <figure>
-          <video class="r2-media" loop muted playsinline preload="metadata" poster="media/repair_compare.jpg" aria-label="Side by side: the plain generator carries the cube through a bottle, the repaired motion lifts over it"><source src="media/repair_compare.mp4" type="video/mp4"></video>
-          <figcaption class="r2-cap">Same scene, same grasp, front and right cameras. Left: the warped demo carries the cube through the bottle (outlined red while in collision; the bottle is visual-only, so the arm passes through it). Right: the repaired motion lifts over it with 2.7&nbsp;cm to spare.</figcaption>
-        </figure>
-        <div class="r2-stats r2-fig" role="list">
-          <div role="listitem"><b>5 &rarr; 17</b><span>valid demos from 21 bottle placements on the route: filter only &rarr; with repair</span></div>
-          <div role="listitem"><b>1.5&nbsp;cm</b><span>minimum clearance of the repaired paths (median 2.7&nbsp;cm)</span></div>
-          <div role="listitem"><b>6.4&nbsp;cm</b><span>median largest gripper detour from the warped path</span></div>
-          <div role="listitem"><b>4 / 21</b><span>still rejected: the bottle blocks the grasp or the set-down</span></div>
-        </div>
-        </div>
-        <div class="r2-task-panel" data-task="tape" role="tabpanel" aria-label="Tape roll" hidden>
-          <figure>
-            <video class="r2-media" muted loop playsinline preload="none" poster="media/tape_repair_compare.jpg" aria-label="Side by side: the plain generator carries the tape roll through a bottle, the repaired motion goes around it"><source src="media/tape_repair_compare.mp4" type="video/mp4"></video>
-            <figcaption class="r2-cap">Same scene, front and right cameras. Left: the warped demo carries the roll through the bottle (red while in collision). Right: the repaired motion, here with another grasp position on the rim, keeps 2.6&nbsp;cm from it.</figcaption>
-          </figure>
-          <div class="r2-stats r2-fig" role="list">
-          <div role="listitem"><b>0 &rarr; 15</b><span>valid demos from 18 bottle trajectories on the route: filter only &rarr; with repair</span></div>
-          <div role="listitem"><b>1.5&nbsp;cm</b><span>minimum clearance of the repaired paths (median 2.8&nbsp;cm)</span></div>
-          <div role="listitem"><b>7 / 15</b><span>repaired with another grasp position on the rim</span></div>
-          <div role="listitem"><b>3 / 18</b><span>repair found no collision-free path</span></div>
-          </div>
-        </div>
-        <div class="r2-task-panel" data-task="nut" role="tabpanel" aria-label="Nut" hidden>
-          <figure>
-            <video class="r2-media" muted loop playsinline preload="none" poster="media/nut_repair_compare.jpg" aria-label="Side by side: the plain generator sweeps the gripper through a bottle on its way to the nut, the repaired motion goes around it"><source src="media/nut_repair_compare.mp4" type="video/mp4"></video>
-            <figcaption class="r2-cap">Same scene, front and right cameras. Left: on its way to the nut the plain motion sweeps the gripper through the bottle (red while in collision). Right: the repaired transit, with another grasp position, keeps 0.9&nbsp;cm from it.</figcaption>
-          </figure>
-          <div class="r2-stats r2-fig" role="list">
-          <div role="listitem"><b>1 &rarr; 11</b><span>valid demos from 24 bottle trajectories (one placement on the route, three beside it)</span></div>
-          <div role="listitem"><b>1.8&nbsp;cm</b><span>minimum clearance of the repaired paths (median 2.8&nbsp;cm)</span></div>
-          <div role="listitem"><b>6 / 6</b><span>rejected with the bottle on the short route: it blocks the descent to the nut or onto the rod</span></div>
-          <div role="listitem"><b>13 / 24</b><span>rejected in all: the bottle blocks a segment the repair keeps fixed</span></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="r2-block" id="features" aria-labelledby="h-features">
-      <h2 id="h-features" class="r2-h">One pipeline. Choose the variations your task needs.</h2>
-      <p class="r2-lead">The goal is a general-purpose starting point for robot learning with little real-world data. Capture the workspace and an example of the task, then reuse reconstruction, planning, augmentation, rendering, and dataset tools. The cube, tape roll, and nut show how different task definitions plug into that workflow.</p>
-      <ol class="r2-flow" aria-label="Reusable pipeline stages">
-        <li><b>Capture</b><span>Scan + human demo</span></li><li><b>Recover</b><span>Assets + object poses</span></li><li><b>Generate</b><span>Grasps + varied paths</span></li><li><b>Render</b><span>Images + joint targets</span></li><li><b>Learn</b><span>Train + evaluate</span></li>
-      </ol>
-      <div class="r2-feature-grid">
-        <article><img src="media/traj3d_fan.jpg" alt="A family of object trajectories generated from one recorded path" loading="lazy"><h3>Expand one trajectory</h3><p>Sample new object positions and orientations. Interpolate the demonstrated motion to each start while retaining its placement goal.</p><a href="#h-traj">Explore trajectory interpolation</a></article>
-        <article><img src="media/randomized.jpg" alt="Generated rollouts with varied scene appearance and object starts" loading="lazy"><h3>Perturb the scene</h3><p>Vary lighting, camera pose, table appearance, and background orientation to broaden the observations available for training.</p><a href="#h-rand">Watch the generated variations</a></article>
-        <article><img src="media/repair_compare.jpg" alt="Original and repaired robot paths around an inserted bottle" loading="lazy"><h3>Add obstacles and repair paths</h3><p>Insert scanned objects, vary their placement, and generate detours. Keep task-critical segments fixed and check the repaired motion.</p><a href="#h-rep">Compare before and after repair</a></article>
-        <article><img src="media/tape_triptych.jpg" alt="Tape task shown as a human demo, fitted object track, and robot replay" loading="lazy"><h3>Adapt the task inputs</h3><p>Use scan-derived assets and RGB-D tracking, or measured shapes and two-view RGB tracking. Supply task-specific grasps and fixtures.</p><a href="#h-tasks">Compare three task examples</a></article>
-        <article><img src="media/emb_panda.jpg" alt="The cube motion retargeted to a Franka Panda" loading="lazy"><h3>Retarget the robot</h3><p>Describe the task as object motion, then solve for a robot that can execute it. Inspect UR5e, UR10e, and Panda kinematic replays.</p><a href="#h-emb">Switch robot embodiments</a></article>
-        <article><img src="media/policy_clean.jpg" alt="Closed-loop cube policy evaluation rollouts" loading="lazy"><h3>Export data and train</h3><p>Pair camera images with joint targets, pack training datasets, and compare learned policies on held-out scenes.</p><a href="#h-pol">See what the generated data teaches</a></article>
-      </div>
-      <p class="r2-note"><b>Designed to be adapted:</b> the reusable core supports these three manipulation examples. A new task still needs calibrated inputs, object and fixture geometry, grasp candidates, and task constraints.</p>
-    </section>
-
-    <section class="r2-block" id="interpolation" aria-labelledby="h-traj">
-      <h2 id="h-traj" class="r2-h">Feature: interpolate one demonstration into new trajectories</h2>
-      <p class="r2-lead">From one demonstration the generator samples a distribution of object trajectories: each new start pose gets the tracked path warped to it over its first 60%, ending at the demonstrated place pose. Permuting the objects in the scene multiplies that again: every interpolated trajectory is checked against the inserted object and repaired where it collides.</p>
-      <div class="r2-chips" role="tablist" aria-label="Choose a task">
-        <button class="r2-chip r2-task on" type="button" role="tab" aria-selected="true" data-task="cube">Cube</button>
-        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="tape">Tape roll</button>
-        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="nut">Nut</button>
-      </div>
-      <div class="r2-task-panels">
-        <div class="r2-task-panel" data-task="cube" role="tabpanel" aria-label="Cube">
-        <div class="r2-pair">
-          <figure><img class="r2-media" src="media/traj3d_demo.jpg" alt="The tracked cube trajectory above the scanned bench, with coordinate frames along it" loading="lazy"><figcaption class="r2-cap">The tracked demo (teal), with 6-DoF cube frames along it.</figcaption></figure>
-          <figure><img class="r2-media" src="media/traj3d_fan.jpg" alt="Twelve interpolated cube trajectories fanning out from new start poses on the pick fixture" loading="lazy"><figcaption class="r2-cap">12 interpolated trajectories (amber) from new start poses (frames).</figcaption></figure>
-        </div>
-        <figure class="r2-fig">
-          <img class="r2-media" src="media/traj_fan.jpg" alt="The tracked demo trajectory and 64 interpolated variants drawn on the real camera view" loading="lazy">
-          <figcaption class="r2-cap">The same distribution on the real front camera view: the tracked demo (teal) and 64 sampled variants (amber).</figcaption>
-        </figure>
-        <h3 class="r2-sub">Permuting the collision objects</h3>
-        <p class="r2-lead">Three Google Scanned Objects, a bottle, a mug and a cereal box, placed on or beside the route. Red: interpolated trajectories whose plain motion collides with the object (the filter would drop them). Amber: the trajectories the generator keeps, repaired where needed.</p>
-        <div class="r2-trio">
-          <figure><img class="r2-media" src="media/traj3d_perm_sauce_bottle.jpg" alt="Bottle between the fixtures: colliding paths in red, repaired paths in amber arching over it" loading="lazy"><figcaption class="r2-cap">Bottle on the route: all 6 collide, all 6 repaired over it.</figcaption></figure>
-          <figure><img class="r2-media" src="media/traj3d_perm_mug.jpg" alt="Mug just off the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Mug just off the route: 6 collide, 3 repaired, 3 rejected (it blocks a segment repair keeps fixed: grasp, lift-off or set-down).</figcaption></figure>
-          <figure><img class="r2-media" src="media/traj3d_perm_cereal_box.jpg" alt="Cereal box between the robot and the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Cereal box on the arm&rsquo;s side: 6 collide, 4 repaired with the cube&rsquo;s other grasp yaw, 2 rejected.</figcaption></figure>
-        </div>
-        <div class="r2-stats r2-fig" role="list">
-          <div role="listitem"><b>48</b><span>trajectories: 8 placements of 3 objects &times; 6 starts</span></div>
-          <div role="listitem"><b>37</b><span>collide as generated</span></div>
-          <div role="listitem"><b>11 &rarr; 43</b><span>kept: filter only &rarr; with repair and grasp-yaw retry</span></div>
-          <div role="listitem"><b>5</b><span>still rejected: the object blocks a grasp or set-down</span></div>
-        </div>
-        <div class="r2-3d r2-fig" data-src="viewer/index.html?playbackPath=../media/traj_perm.viser&amp;initialCameraPosition=0.36,-1.12,0.34&amp;initialCameraLookAt=0.08,-0.74,0.06&amp;initialCameraUp=0,0,1" data-title="Interactive 3D view of the interpolated trajectories and object permutations">
-          <img src="media/traj3d_perm_sauce_bottle.jpg" alt="" loading="lazy">
-          <button class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;4&nbsp;MB)</button>
-        </div>
-        <p class="r2-cap">Interactive: the demo, the interpolated fan, then each object placement in turn with a cube riding one repaired trajectory.</p>
-    
-        </div>
-        <div class="r2-task-panel" data-task="tape" role="tabpanel" aria-label="Tape roll" hidden>
-          <div class="r2-pair">
-            <figure><img class="r2-media" src="media/tape_traj3d_demo.jpg" alt="The tracked tape-roll trajectory above the scanned bench, with coordinate frames along it" loading="lazy"><figcaption class="r2-cap">The tracked demo (teal) in the twin, where the mug tree is turned 250&deg;, with 6-DoF roll frames along it.</figcaption></figure>
-            <figure><img class="r2-media" src="media/tape_traj3d_fan.jpg" alt="Twelve interpolated tape-roll trajectories from new start poses on the bench" loading="lazy"><figcaption class="r2-cap">12 interpolated trajectories (amber) from new roll start poses (frames).</figcaption></figure>
-          </div>
-          <h3 class="r2-sub">Permuting the collision objects</h3>
-          <p class="r2-lead">The same three objects on or beside the roll&rsquo;s route to the tree. Red: trajectories whose plain motion collides. Amber: the ones the generator keeps, repaired where needed.</p>
-          <div class="r2-trio">
-            <figure><img class="r2-media" src="media/tape_traj3d_perm_sauce_bottle.jpg" alt="Bottle on the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Bottle on the route: all 6 collide, all 6 repaired, 2 with another grasp position.</figcaption></figure>
-            <figure><img class="r2-media" src="media/tape_traj3d_perm_mug.jpg" alt="Mug on the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Mug on the route: 6 collide, 4 repaired, 2 rejected (it blocks a segment repair keeps fixed).</figcaption></figure>
-            <figure><img class="r2-media" src="media/tape_traj3d_perm_cereal_box.jpg" alt="Cereal box on the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Cereal box on the route: 6 collide, 5 repaired, 1 rejected.</figcaption></figure>
-          </div>
-          <div class="r2-stats r2-fig" role="list">
-          <div role="listitem"><b>48</b><span>trajectories: 8 placements of 3 objects &times; 6 starts</span></div>
-          <div role="listitem"><b>48</b><span>collide as generated</span></div>
-          <div role="listitem"><b>0 &rarr; 29</b><span>kept: filter only &rarr; with repair and grasp retry</span></div>
-          <div role="listitem"><b>19</b><span>still rejected: 16 blocked a fixed segment, 3 found no path</span></div>
-          </div>
-  <div class="r2-3d r2-fig" data-src="viewer/index.html?playbackPath=../media/tape_traj_perm.viser&amp;initialCameraPosition=0.36,-1.06,0.44&amp;initialCameraLookAt=0.03,-0.75,0.13&amp;initialCameraUp=0,0,1" data-title="Interactive 3D view of the tape-roll trajectories and object permutations">
-          <img src="media/tape_traj3d_perm_sauce_bottle.jpg" alt="" loading="lazy">
-          <button class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;4&nbsp;MB)</button>
-        </div>
-          <p class="r2-cap">Interactive: the demo, the interpolated fan, then each object placement in turn with the roll riding one kept trajectory.</p>
-        </div>
-        <div class="r2-task-panel" data-task="nut" role="tabpanel" aria-label="Nut" hidden>
-          <div class="r2-pair">
-            <figure><img class="r2-media" src="media/nut_traj3d_demo.jpg" alt="The tracked nut trajectory from the bench to the bolt stand, with coordinate frames along it" loading="lazy"><figcaption class="r2-cap">The tracked demo (teal), with 6-DoF nut frames along it.</figcaption></figure>
-            <figure><img class="r2-media" src="media/nut_traj3d_fan.jpg" alt="Twelve interpolated nut trajectories from new start poses within reach" loading="lazy"><figcaption class="r2-cap">12 interpolated trajectories (amber) from new start poses within reach (frames).</figcaption></figure>
-          </div>
-          <figure class="r2-fig">
-            <img class="r2-media" src="media/nut_traj_fan.jpg" alt="The tracked nut trajectory and 64 interpolated variants drawn on the real camera view" loading="lazy">
-            <figcaption class="r2-cap">On the real front camera view: the tracked demo (teal), whose start is out of the UR5e&rsquo;s reach, and 64 sampled variants (amber) starting closer.</figcaption>
-          </figure>
-          <h3 class="r2-sub">Permuting the collision objects</h3>
-          <p class="r2-lead">The same three objects. On the nut&rsquo;s short route any of them blocks a segment the repair keeps fixed (all 6 trajectories rejected with the bottle there), so the placements shown are beside the route.</p>
-          <div class="r2-trio">
-            <figure><img class="r2-media" src="media/nut_traj3d_perm_sauce_bottle.jpg" alt="Bottle beside the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Bottle beside the route: 6 collide, 3 repaired, 1 valid with another grasp, 2 rejected.</figcaption></figure>
-            <figure><img class="r2-media" src="media/nut_traj3d_perm_mug.jpg" alt="Mug beside the route: no path collides" loading="lazy"><figcaption class="r2-cap">Mug beside the route: none of the 6 collide.</figcaption></figure>
-            <figure><img class="r2-media" src="media/nut_traj3d_perm_cereal_box.jpg" alt="Cereal box beside the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Cereal box beside the route: 5 collide, all 5 repaired.</figcaption></figure>
-          </div>
-          <div class="r2-stats r2-fig" role="list">
-          <div role="listitem"><b>54</b><span>trajectories: 9 placements of 3 objects &times; 6 starts</span></div>
-          <div role="listitem"><b>40</b><span>collide as generated</span></div>
-          <div role="listitem"><b>14 &rarr; 34</b><span>kept: filter only &rarr; with repair and grasp retry</span></div>
-          <div role="listitem"><b>20</b><span>still rejected: the object blocks a fixed segment</span></div>
-          </div>
-  <div class="r2-3d r2-fig" data-src="viewer/index.html?playbackPath=../media/nut_traj_perm.viser&amp;initialCameraPosition=0.26,-1.00,0.30&amp;initialCameraLookAt=0.0,-0.72,0.07&amp;initialCameraUp=0,0,1" data-title="Interactive 3D view of the nut trajectories and object permutations">
-          <img src="media/nut_traj3d_perm_sauce_bottle.jpg" alt="" loading="lazy">
-          <button class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;4&nbsp;MB)</button>
-        </div>
-          <p class="r2-cap">Interactive: the demo, the interpolated fan, then each object placement in turn with the nut riding one kept trajectory.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="r2-block" id="embodiments" aria-labelledby="h-emb">
-      <h2 id="h-emb" class="r2-h">Feature: retarget object motion to another robot</h2>
-      <p class="r2-lead">The generated robot motion comes from the cube&rsquo;s motion and a grasp on it, not from a recorded robot motion, so the same tracked trajectory retargets to any arm that can reach it. The UR5e and a UR10e on the same bench mount, and a Franka Panda standing on the table, reproduce it in a kinematic replay using the demo&rsquo;s grasp. The reported error below 0.01&nbsp;mm measures the numerical IK fit to the target poses.</p>
-      <div class="r2-trio r2-emb-row">
-        <figure><img class="r2-media" src="media/emb_ur5e.jpg" alt="UR5e + Robotiq 2F-85 lifting the cube off the pick fixture on the scanned bench" loading="lazy"><figcaption class="r2-cap">UR5e + Robotiq 2F-85</figcaption></figure>
-        <figure><img class="r2-media" src="media/emb_ur10e.jpg" alt="UR10e + Robotiq 2F-85 lifting the cube off the pick fixture on the scanned bench" loading="lazy"><figcaption class="r2-cap">UR10e + Robotiq 2F-85</figcaption></figure>
-        <figure><img class="r2-media" src="media/emb_panda.jpg" alt="Franka Panda + Franka Hand lifting the cube off the pick fixture on the scanned bench" loading="lazy"><figcaption class="r2-cap">Franka Panda + Franka Hand</figcaption></figure>
-      </div>
-      <div class="r2-chips" role="group" aria-label="Arm shown in the 3D view">
-        <button type="button" class="r2-chip r2-emb on" aria-pressed="true" data-src="viewer/index.html?playbackPath=../media/emb_ur5e.viser&amp;initialCameraPosition=0.62,-1.32,0.5&amp;initialCameraLookAt=0.05,-0.48,0.14&amp;initialCameraUp=0,0,1" data-poster="media/emb_ur5e.jpg" data-title="Interactive 3D replay: UR5e + Robotiq 2F-85">UR5e</button>
-        <button type="button" class="r2-chip r2-emb" aria-pressed="false" data-src="viewer/index.html?playbackPath=../media/emb_ur10e.viser&amp;initialCameraPosition=0.62,-1.32,0.5&amp;initialCameraLookAt=0.05,-0.48,0.14&amp;initialCameraUp=0,0,1" data-poster="media/emb_ur10e.jpg" data-title="Interactive 3D replay: UR10e + Robotiq 2F-85">UR10e</button>
-        <button type="button" class="r2-chip r2-emb" aria-pressed="false" data-src="viewer/index.html?playbackPath=../media/emb_panda.viser&amp;initialCameraPosition=0.62,-1.32,0.5&amp;initialCameraLookAt=0.05,-0.48,0.14&amp;initialCameraUp=0,0,1" data-poster="media/emb_panda.jpg" data-title="Interactive 3D replay: Franka Panda + Franka Hand">Franka Panda</button>
-      </div>
-      <div id="r2-emb3d" class="r2-3d r2-fig" data-src="viewer/index.html?playbackPath=../media/emb_ur5e.viser&amp;initialCameraPosition=0.62,-1.32,0.5&amp;initialCameraLookAt=0.05,-0.48,0.14&amp;initialCameraUp=0,0,1" data-title="Interactive 3D replay: UR5e + Robotiq 2F-85">
-        <img src="media/emb_ur5e.jpg" alt="" loading="lazy">
-        <button class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;3.5&nbsp;MB)</button>
-      </div>
-    </section>
-
-    <section class="r2-block" id="randomization" aria-labelledby="h-rand">
-      <h2 id="h-rand" class="r2-h">Feature: perturb appearance and viewpoints</h2>
-      <p class="r2-lead">Each rollout re-samples the cube&rsquo;s start pose, warps the demonstrated path to it, and randomizes lighting, camera pose and table appearance. The background is a 360&deg; render of the lab from the same phone scan.</p>
-      <div class="r2-dist" role="list" aria-label="Data distribution clips">
-        <figure role="listitem"><video autoplay loop muted playsinline preload="metadata" poster="media/dist_r2r2r_front.jpg" aria-label="Start frames of generated rollouts, front camera"><source src="media/dist_r2r2r_front.mp4" type="video/mp4"></video><figcaption>Front camera</figcaption></figure>
-        <figure role="listitem"><video autoplay loop muted playsinline preload="metadata" poster="media/dist_r2r2r_right.jpg" aria-label="Start frames of generated rollouts, right camera"><source src="media/dist_r2r2r_right.mp4" type="video/mp4"></video><figcaption>Right camera</figcaption></figure>
-        <figure role="listitem"><video autoplay loop muted playsinline preload="metadata" poster="media/dist_bottle_front.jpg" aria-label="Start frames of generated rollouts with the bottle, front camera"><source src="media/dist_bottle_front.mp4" type="video/mp4"></video><figcaption>With the bottle, front</figcaption></figure>
-        <figure role="listitem"><video autoplay loop muted playsinline preload="metadata" poster="media/dist_bottle_right.jpg" aria-label="Start frames of generated rollouts with the bottle, right camera"><source src="media/dist_bottle_right.mp4" type="video/mp4"></video><figcaption>With the bottle, right</figcaption></figure>
-      </div>
-      <p class="r2-cap">Data distribution: every frame is the first frame of a different generated rollout (448 without the bottle, 225 with it), so the clips flick through the spread of cube start poses, lighting, camera poses, table looks and bottle placements.</p>
-      <figure>
-        <video class="r2-media" autoplay loop muted playsinline preload="metadata" poster="media/randomized.jpg?v=2" aria-label="Grid of randomized generated rollouts"><source src="media/randomized.mp4?v=2" type="video/mp4"></video>
-        <figcaption class="r2-cap">Generated rollouts from the single demonstration (front camera).</figcaption>
-      </figure>
-    </section>
-
-    <section class="r2-block" id="r2-tasks" aria-labelledby="h-tasks">
-      <h2 id="h-tasks" class="r2-h">Three task examples of the same reusable pipeline</h2>
-      <p class="r2-lead">The same pipeline on three tasks, each from a single human demonstration recorded by the same two calibrated cameras: move a cube between two fixtures, hang a roll of tape on a mug tree, and put a nut on a bolt. The cube demo had depth; the tape and nut demos are colour video only. For those two, each object is a simple shape measured from both camera views, and its pose is tracked by fitting that shape&rsquo;s outline in both views at once. Everything after tracking is shared: the calibrated cameras, the robot model, warping the demo to new start poses, the planner&rsquo;s collision checks, the renderer and the randomization.</p>
-      <div class="r2-chips" role="tablist" aria-label="Choose a task">
-        <button class="r2-chip r2-task on" type="button" role="tab" aria-selected="true" data-task="cube">Cube between fixtures</button>
-        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="tape">Tape roll onto a mug tree</button>
-        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="nut">Nut onto a bolt</button>
-      </div>
-      <div class="r2-task-panels">
-      <div class="r2-task-panel" data-task="cube" role="tabpanel" aria-label="Cube between fixtures">
-        <video class="r2-media r2-task-vid" muted loop playsinline preload="metadata" poster="media/triptych.jpg" aria-label="Cube between fixtures: real demo, tracked object and rendered UR5e replay, side by side">
-          <source src="media/triptych_tall.mp4" type="video/mp4" media="(max-width:720px)">
-          <source src="media/triptych.mp4" type="video/mp4">
-        </video>
-        <figure class="r2-fig">
-          <video class="r2-media r2-task-vid" muted loop playsinline preload="metadata" poster="media/randomized.jpg" aria-label="Cube between fixtures: grid of randomized generated rollouts"><source src="media/randomized.mp4" type="video/mp4"></video>
-          <figcaption class="r2-cap">Generated cube rollouts, randomized start pose, lighting, camera pose and table look (front camera).</figcaption>
-        </figure>
-      </div>
-      <div class="r2-task-panel" data-task="tape" role="tabpanel" aria-label="Tape roll onto a mug tree" hidden>
-        <video class="r2-media r2-task-vid" muted loop playsinline preload="none" poster="media/tape_triptych.jpg" aria-label="Tape roll onto a mug tree: real demo, tracked object and rendered UR5e replay, side by side">
-          <source src="media/tape_triptych_tall.mp4" type="video/mp4" media="(max-width:720px)">
-          <source src="media/tape_triptych.mp4" type="video/mp4">
-        </video>
-        <figure class="r2-fig">
-          <video class="r2-media r2-task-vid" muted loop playsinline preload="none" poster="media/tape_randomized.jpg" aria-label="Tape roll onto a mug tree: grid of randomized generated rollouts"><source src="media/tape_randomized.mp4" type="video/mp4"></video>
-          <figcaption class="r2-cap">Generated tape rollouts: new roll start poses on the bench, the tree turned 240&ndash;260&deg;, randomized lighting, camera pose and table look.</figcaption>
-        </figure>
-      </div>
-      <div class="r2-task-panel" data-task="nut" role="tabpanel" aria-label="Nut onto a bolt" hidden>
-        <video class="r2-media r2-task-vid" muted loop playsinline preload="none" poster="media/nut_triptych.jpg" aria-label="Nut onto a bolt: real demo, tracked object and rendered UR5e replay, side by side">
-          <source src="media/nut_triptych_tall.mp4" type="video/mp4" media="(max-width:720px)">
-          <source src="media/nut_triptych.mp4" type="video/mp4">
-        </video>
-        <figure class="r2-fig">
-          <video class="r2-media r2-task-vid" muted loop playsinline preload="none" poster="media/nut_randomized.jpg" aria-label="Nut onto a bolt: grid of randomized generated rollouts"><source src="media/nut_randomized.mp4" type="video/mp4"></video>
-          <figcaption class="r2-cap">Generated nut rollouts: new nut start poses within reach, randomized lighting, camera pose and table look.</figcaption>
-        </figure>
-      </div>
-      </div>
-      <details class="story-detail"><summary>Task setup, engineering adjustments, and planning results</summary>
-      <div class="r2-res-wrap">
-        <table class="r2-res r2-cmp">
-          <caption>Rollouts pass when the planned motion has no IK error, joint-limit violation or collision with the bench or the fixture. The tape&rsquo;s rejections are fingertips reaching the bench as the roll tips up on its edge.</caption>
-          <thead><tr><th scope="col"></th><th scope="col">Cube</th><th scope="col">Tape roll</th><th scope="col">Nut</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Recording</th><td data-label="Cube">Colour + depth, front and right RealSense</td><td data-label="Tape roll">Colour only, same two cameras</td><td data-label="Nut">Colour only; the hand hides the nut from the right camera for about 1.3&nbsp;s</td></tr>
-            <tr><th scope="row">Object model</th><td data-label="Cube">Cut out of the phone-scan Gaussian splat</td><td data-label="Tape roll">Measured ring of tape on a core: 51&nbsp;mm radius, 24&nbsp;mm wide. Mug tree measured from both views</td><td data-label="Nut">Measured ring: 32&nbsp;mm across, 21&nbsp;mm hole, 16&nbsp;mm thick. Bolt stand measured from both views</td></tr>
-            <tr><th scope="row">Tracking</th><td data-label="Cube">Scanned mesh fitted to both depth images</td><td data-label="Tape roll">Shape outline fitted in both views at once</td><td data-label="Nut">The same, re-detected after fast moves; front view alone while hidden</td></tr>
-            <tr><th scope="row">Grasp</th><td data-label="Cube">From above, at the cube&rsquo;s 4 symmetric yaws</td><td data-label="Tape roll">Pinch the tape band from the top face, 12 positions around the rim</td><td data-label="Nut">From above, across the outside, 12 positions</td></tr>
-            <tr><th scope="row">Demo clean-up</th><td data-label="Cube">Level the cube; smallest yaw under its 90&deg; symmetry</td><td data-label="Tape roll">Tilt the roll the shorter way, using its end-for-end symmetry; release once it is 4.5&nbsp;cm onto the branch. The branch used faces away from the robot, so the twin&rsquo;s tree is turned 250&deg;</td><td data-label="Nut">Level; end centred on the rod (tracked 1.4&nbsp;mm off, 2.9&nbsp;mm of hole clearance) and lowered from above its tip. The human&rsquo;s start is out of reach, so starts move 14&nbsp;cm closer</td></tr>
-            <tr><th scope="row">Generated</th><td data-label="Cube"><span>448 / 448 pass</span></td><td data-label="Tape roll"><span>25 / 48 pass</span></td><td data-label="Nut"><span>48 / 48 pass</span></td></tr>
-          </tbody>
-        </table>
-      </div></details>
-      <p class="r2-lead r2-fig">The policy results below use the cube task. The tape and nut examples show how the tracking and planning pipeline handles different object shapes and fixtures.</p>
-    </section>
-
-    <section class="r2-block" id="replay" aria-labelledby="h-3d">
-      <h2 id="h-3d" class="r2-h">Interactive 3D Replay</h2>
-      <p class="r2-lead">Explore a generated robot demonstration inside the reconstructed workspace. Choose a task, load the replay, then drag to look around the robot and scroll to zoom. The two camera frames show the views used to generate training images.</p>
-      <div class="r2-chips" role="tablist" aria-label="Choose a task">
-        <button class="r2-chip r2-task on" type="button" role="tab" aria-selected="true" data-task="cube">Cube</button>
-        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="tape">Tape roll</button>
-        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="nut">Nut</button>
-      </div>
-      <div class="r2-task-panels">
-        <div class="r2-task-panel" data-task="cube" role="tabpanel" aria-label="Cube">
-  <div id="r2-3d" class="r2-3d" data-src="viewer/index.html?playbackPath=../media/ur5e_cube_replay.viser&amp;initialCameraPosition=0.42,-1.32,0.42&amp;initialCameraLookAt=0.08,-0.7,0.06&amp;initialCameraUp=0,0,1">
-        <img src="media/viewer_poster.jpg" alt="Still of the 3D replay: UR5e carrying the cube above the scanned bench" loading="lazy">
-        <button id="r2-load3d" class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;10&nbsp;MB)</button>
-      </div>
-        </div>
-        <div class="r2-task-panel" data-task="tape" role="tabpanel" aria-label="Tape roll" hidden>
-        <div class="r2-3d" data-src="viewer/index.html?playbackPath=../media/tape_replay.viser&amp;initialCameraPosition=0.55,-1.30,0.62&amp;initialCameraLookAt=0.05,-0.72,0.12&amp;initialCameraUp=0,0,1" data-title="Interactive 3D replay of a generated tape-roll demonstration">
-          <img src="media/tape_viewer_poster.jpg" alt="Still of the 3D replay: UR5e hanging the tape roll on the mug tree above the scanned bench" loading="lazy">
-          <button class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;5&nbsp;MB)</button>
-        </div>
-        </div>
-        <div class="r2-task-panel" data-task="nut" role="tabpanel" aria-label="Nut" hidden>
-        <div class="r2-3d" data-src="viewer/index.html?playbackPath=../media/nut_replay.viser&amp;initialCameraPosition=0.45,-1.25,0.50&amp;initialCameraLookAt=0.02,-0.74,0.08&amp;initialCameraUp=0,0,1" data-title="Interactive 3D replay of a generated nut demonstration">
-          <img src="media/nut_viewer_poster.jpg" alt="Still of the 3D replay: UR5e above the bolt stand after placing the nut" loading="lazy">
-          <button class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;5&nbsp;MB)</button>
-        </div>
-        </div>
-      </div>
-    </section>
-
-    <p class="layer">Engineering details</p>
-
-    <section class="r2-block r2-pipe" id="r2-pipeline" aria-labelledby="h-pipe">
-      <h2 id="h-pipe" class="r2-h">The whole pipeline in 80 seconds</h2>
-      <p class="r2-lead">Follow the reusable workflow from capture to training. The three tasks illustrate different perception inputs; the cube provides the learned-policy evaluation. Select a chapter to jump to it.</p>
-      <video id="r2-pipe-v" class="r2-pipe-v" controls muted playsinline preload="metadata" poster="media/pipeline_wide.jpg" data-tall-poster="media/pipeline_tall.jpg" aria-label="Pipeline video: phone scan, learned 3D segmentation, SuGaR mesh, measured shapes for the tape and nut, tracking, planning, generation, obstacle repair and policy results, with the models and numbers at each stage">
-        <source src="media/pipeline_tall.mp4" type="video/mp4" media="(max-width:640px)">
-        <source src="media/pipeline_wide.mp4" type="video/mp4">
-      </video>
-      <ol class="r2-pipe-ch" aria-label="Video chapters">
-        <li><button type="button" data-t="0"><span>0:00</span><b>Input</b><em>A phone scan, and one human demo per task: cube (RGB-D), tape roll and nut (RGB)</em></button></li>
-        <li><button type="button" data-t="5.2"><span>0:05</span><b>Scan</b><em>COLMAP poses and a Gaussian splat, registered to the robot frame</em></button></li>
-        <li><button type="button" data-t="14.2"><span>0:14</span><b>Segment &middot; cube</b><em>GARField (SAM) + DiG (DINOv2), then a metric cut</em></button></li>
-        <li><button type="button" data-t="22.7"><span>0:22</span><b>Mesh &middot; cube</b><em>SuGaR surface, cleaned to the 3,965-triangle sim and ICP asset</em></button></li>
-        <li><button type="button" data-t="30.9"><span>0:30</span><b>Shapes &middot; tape, nut</b><em>Measured rings fitted to colour silhouettes in two views</em></button></li>
-        <li><button type="button" data-t="38.4"><span>0:38</span><b>Track</b><em>Depth ICP of the SuGaR mesh; two-view silhouette fits</em></button></li>
-        <li><button type="button" data-t="48"><span>0:48</span><b>Plan</b><em>Symmetric grasps, whole-trajectory IK in JAX</em></button></li>
-        <li><button type="button" data-t="54.7"><span>0:54</span><b>Generate</b><em>IsaacLab renders: 448/448, 25/48, 48/48 valid</em></button></li>
-        <li><button type="button" data-t="62.7"><span>1:02</span><b>Repair</b><em>Trajectory optimization around an added bottle: 5 &rarr; 17</em></button></li>
-        <li><button type="button" data-t="69.2"><span>1:09</span><b>Train</b><em>ResNet-18 policy: 3% &rarr; 94%, 4% &rarr; 85% in the twin</em></button></li>
-      </ol>
-    </section>
-
-    <section class="r2-block" id="method" aria-labelledby="h-how">
+<section class="r2-block" id="planner" aria-labelledby="h-control-method">
+      <h2 id="h-control-method" class="r2-h">Inside the planner and learned policy</h2>
+      <h3 class="r2-sub">Obstacle-aware trajectory optimization</h3>
+      <p class="r2-lead">Warping a demonstration to a new start does not teach the generator to avoid an added obstacle. I approximate the arm, gripper, wrist-camera bracket, and held object with collision spheres against planes, cylinders, and boxes. A joint-space least-squares problem in jaxls balances trajectory deviation, velocity and acceleration smoothness, collision penalties, tool orientation, and joint and velocity limits. Levenberg&ndash;Marquardt solves from multiple initial paths bent over or around the obstacle.</p>
+      <p class="r2-lead">Strong pose constraints preserve task-critical segments around grasp, lift-off, set-down, and release. Candidate solutions undergo a denser collision check with a 5 mm obstacle-clearance threshold, and alternative grasps are tried before rejection. Recomputing the held object trajectory from the repaired arm motion keeps rendered observations consistent with action labels. This creates useful detours while preserving the task.</p>
+      <h3 class="r2-sub">Visual imitation learning and controlled evaluation</h3>
+      <p class="r2-lead">The cube policy uses behavior cloning with action chunks. Both camera views are cropped to 224 &times; 128 pixels and processed by a shared ImageNet-pretrained ResNet-18 backbone with per-view spatial-softmax keypoint heads. An MLP encodes seven joint positions; a final MLP predicts 16 steps of seven-dimensional joint targets. Training minimizes L1 error on normalized actions using AdamW, with random image shifts and brightness/contrast augmentation. The controller executes action chunks and repeatedly observes and replans.</p>
+      <p class="r2-lead">The architecture stays fixed across training datasets, and every policy is evaluated on the same 96 clean and 96 blocked-route scenes. Filtering retains examples whose original path already misses the obstacle; repair adds examples that actively detour around it. The resulting 4% versus 85% blocked-route success shows why generating the right motions matters alongside visual realism.</p>
+      <p class="r2-cap">Code: <a href="https://github.com/ur10/real2render2real-ur5e/blob/main/pipeline/scan_to_base_from_colmap.py">registration</a> &middot; <a href="https://github.com/ur10/real2render2real-ur5e/blob/main/pipeline/track_cube_rgbd.py">tracking</a> &middot; <a href="https://github.com/ur10/real2render2real-ur5e/blob/main/pipeline/demo_repair.py">trajectory repair</a> &middot; <a href="https://github.com/ur10/real2render2real-ur5e/blob/main/pipeline/policy.py">policy architecture</a></p>
+    </section></div>
+</details>
+<details class="r2-dive">
+<summary><span><strong>Engineering & model stack</strong><span class="r2-dive-description">Calibration, tracking, reconstruction and mesh extraction.</span></span></summary>
+<div class="r2-dive-body">
+<section class="r2-block" id="method" aria-labelledby="h-how">
       <h2 id="h-how" class="r2-h">How a human example becomes robot training data</h2>
       <div class="r2-steps">
         <figure>
-          <video autoplay loop muted playsinline preload="metadata" poster="media/splat_orbit.jpg" aria-label="Orbit around the Gaussian-splat scan of the bench, ending on a wipe against a real RealSense frame"><source src="media/splat_orbit.mp4" type="video/mp4"></video>
+          <video controls loop muted playsinline preload="none" poster="media/splat_orbit.jpg" aria-label="Orbit around the Gaussian-splat scan of the bench, ending on a wipe against a real RealSense frame"><source src="media/splat_orbit.mp4" type="video/mp4"></video>
           <h3><span>Step 1</span>Build a digital copy of the bench</h3><p>I reconstruct the scene from a phone video and align it with the robot and its cameras. Every object must end up at the right size and position; a good-looking scan alone is not enough.</p><details class="story-detail"><summary>Implementation and engineering challenge</summary><p>COLMAP poses the 319 phone frames and nerfstudio&rsquo;s splatfacto fits a 450,534-Gaussian splat to them; GARField, DiG and SuGaR then turn the cube&rsquo;s Gaussians into a mesh (<a href="#h-models">the model stack</a>). A phone reconstruction has arbitrary scale and coordinates. I register the RealSense images in COLMAP, lift their observed feature locations into 3D using measured depth, and estimate a similarity transform into the robot base frame with RANSAC and Umeyama alignment. The calibrated distance between camera centers provides an independent scale check.</p><p>A visually convincing reconstruction can still put a grasp in the wrong physical location. Metric alignment makes scan geometry, robot kinematics, and rendered observations consistent. The two scale estimates agree to 0.2%, with a 4 mm median registration residual; the scale agreement measures consistency between estimates.</p></details></figure>
         <figure>
           <img src="media/step_track.jpg" alt="Tracked cube box drawn on the RealSense views through the transfer" loading="lazy">
@@ -491,8 +190,7 @@
           <h3><span>Step 4</span>Create new examples and render the robot&rsquo;s view</h3><p>I vary the starting position, lighting, and camera placement. Each accepted trajectory becomes camera images paired with robot joint targets: the inputs and labels used to train the policy.</p><details class="story-detail"><summary>Implementation and engineering challenge</summary><p>The generator samples a new object start and warps the leading 60% of the demonstrated path while preserving the placement target. IsaacLab renders the calibrated camera views and records robot joint targets. Scan-derived assets and a panoramic background retain the workspace appearance, while lighting, camera pose, and table appearance vary across episodes.</p><p>This supports the sim-to-real objective by anchoring training data in the physical workspace while reducing dependence on one exact capture. Image observations and action labels must describe the same state: the cube attaches to the gripper during kinematic replay. Feasibility checks reject joint-limit violations, excessive IK error, and collisions before examples enter the dataset.</p></details></figure>
       </div>
     </section>
-
-    <section class="r2-block" id="r2-models" aria-labelledby="h-models">
+<section class="r2-block" id="r2-models" aria-labelledby="h-models">
       <h2 id="h-models" class="r2-h">The ML models and geometry behind the pipeline</h2>
       <div class="r2-method-map">
         <div><h3>Learn the scene representation</h3><p><b>3D Gaussian Splatting</b> reconstructs appearance. <b>GARField + SAM</b> and <b>DiG + DINOv2</b> group the cube&rsquo;s Gaussians; <b>SuGaR</b> extracts its surface mesh.</p></div>
@@ -584,20 +282,299 @@
         <p><b>RSRD and HaMeR.</b> My RSRD patches add RealSense metric depth as a loss, scan-unit distances, a 2&times; digital zoom (it rasterizes at 490&nbsp;px), NaN fixes, and a first-frame pose from calibration instead of DINO seed search. The tape and nut tasks skip GARField, DiG, SuGaR and RSRD: their colour-only demos use measured shapes fitted to outlines in both views. GARField, DiG and SuGaR took about 35, 22 and 45 minutes on one 11&ndash;12&nbsp;GB GPU.</p>
         <p>Full write-up with commands: <a href="https://github.com/ur10/real2render2real-ur5e/blob/main/docs/model_stack.md">docs/model_stack.md</a> &middot; figure: <a href="https://github.com/ur10/real2render2real-ur5e/blob/main/pipeline/make_model_stack_figure.py">make_model_stack_figure.py</a> &middot; <a href="https://github.com/ur10/real2render2real-ur5e/blob/main/pipeline/filter_rigid_state.py">metric cut</a> &middot; <a href="https://github.com/ur10/real2render2real-ur5e/blob/main/pipeline/mesh_to_object_frame.py">mesh to asset</a></p>
       </details>
+    </section></div>
+</details>
+<details class="r2-dive">
+<summary><span><strong>Obstacle repair</strong><span class="r2-dive-description">Before-and-after motion, clearance measurements and failure cases for all three tasks.</span></span></summary>
+<div class="r2-dive-body"><section class="r2-block" id="repair" aria-labelledby="h-rep">
+      <h2 id="h-rep" class="r2-h">Feature: add obstacles and generate valid detours</h2>
+      <p class="r2-lead">The human example shows a clear route between the fixtures. If I add a bottle, replaying that same route can carry the object straight through it. Throwing that example away avoids a bad training sample, but it does not show the policy how to go around the bottle.</p>
+      <p class="r2-lead">I added a repair step that searches for a different route while preserving the important parts of the task: picking up the object and placing it at the goal. In the videos, compare the original route on the left with the repaired robot motion on the right. These repaired examples supply the detours that improve the policy&rsquo;s obstacle performance.</p>
+      <div class="r2-chips" role="tablist" aria-label="Choose a task">
+        <button class="r2-chip r2-task on" type="button" role="tab" aria-selected="true" data-task="cube">Cube</button>
+        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="tape">Tape roll</button>
+        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="nut">Nut</button>
+      </div>
+      <div class="r2-task-panels">
+        <div class="r2-task-panel" data-task="cube" role="tabpanel" aria-label="Cube">
+        <figure>
+          <video controls class="r2-media" loop muted playsinline preload="none" poster="media/repair_compare.jpg" aria-label="Side by side: the plain generator carries the cube through a bottle, the repaired motion lifts over it"><source src="media/repair_compare.mp4" type="video/mp4"></video>
+          <figcaption class="r2-cap">Same scene, same grasp, front and right cameras. Left: the warped demo carries the cube through the bottle (outlined red while in collision; the bottle is visual-only, so the arm passes through it). Right: the repaired motion lifts over it with 2.7&nbsp;cm to spare.</figcaption>
+        </figure>
+        <div class="r2-stats r2-fig" role="list">
+          <div role="listitem"><b>5 &rarr; 17</b><span>valid demos from 21 bottle placements on the route: filter only &rarr; with repair</span></div>
+          <div role="listitem"><b>1.5&nbsp;cm</b><span>minimum clearance of the repaired paths (median 2.7&nbsp;cm)</span></div>
+          <div role="listitem"><b>6.4&nbsp;cm</b><span>median largest gripper detour from the warped path</span></div>
+          <div role="listitem"><b>4 / 21</b><span>still rejected: the bottle blocks the grasp or the set-down</span></div>
+        </div>
+        </div>
+        <div class="r2-task-panel" data-task="tape" role="tabpanel" aria-label="Tape roll" hidden>
+          <figure>
+            <video controls class="r2-media" muted loop playsinline preload="none" poster="media/tape_repair_compare.jpg" aria-label="Side by side: the plain generator carries the tape roll through a bottle, the repaired motion goes around it"><source src="media/tape_repair_compare.mp4" type="video/mp4"></video>
+            <figcaption class="r2-cap">Same scene, front and right cameras. Left: the warped demo carries the roll through the bottle (red while in collision). Right: the repaired motion, here with another grasp position on the rim, keeps 2.6&nbsp;cm from it.</figcaption>
+          </figure>
+          <div class="r2-stats r2-fig" role="list">
+          <div role="listitem"><b>0 &rarr; 15</b><span>valid demos from 18 bottle trajectories on the route: filter only &rarr; with repair</span></div>
+          <div role="listitem"><b>1.5&nbsp;cm</b><span>minimum clearance of the repaired paths (median 2.8&nbsp;cm)</span></div>
+          <div role="listitem"><b>7 / 15</b><span>repaired with another grasp position on the rim</span></div>
+          <div role="listitem"><b>3 / 18</b><span>repair found no collision-free path</span></div>
+          </div>
+        </div>
+        <div class="r2-task-panel" data-task="nut" role="tabpanel" aria-label="Nut" hidden>
+          <figure>
+            <video controls class="r2-media" muted loop playsinline preload="none" poster="media/nut_repair_compare.jpg" aria-label="Side by side: the plain generator sweeps the gripper through a bottle on its way to the nut, the repaired motion goes around it"><source src="media/nut_repair_compare.mp4" type="video/mp4"></video>
+            <figcaption class="r2-cap">Same scene, front and right cameras. Left: on its way to the nut the plain motion sweeps the gripper through the bottle (red while in collision). Right: the repaired transit, with another grasp position, keeps 0.9&nbsp;cm from it.</figcaption>
+          </figure>
+          <div class="r2-stats r2-fig" role="list">
+          <div role="listitem"><b>1 &rarr; 11</b><span>valid demos from 24 bottle trajectories (one placement on the route, three beside it)</span></div>
+          <div role="listitem"><b>1.8&nbsp;cm</b><span>minimum clearance of the repaired paths (median 2.8&nbsp;cm)</span></div>
+          <div role="listitem"><b>6 / 6</b><span>rejected with the bottle on the short route: it blocks the descent to the nut or onto the rod</span></div>
+          <div role="listitem"><b>13 / 24</b><span>rejected in all: the bottle blocks a segment the repair keeps fixed</span></div>
+          </div>
+        </div>
+      </div>
+    </section></div>
+</details>
+<details class="r2-dive">
+<summary><span><strong>Task variations & 3D replays</strong><span class="r2-dive-description">Trajectory interpolation, appearance changes, three tasks and three robot models.</span></span></summary>
+<div class="r2-dive-body"><section class="r2-block" id="r2-tasks" aria-labelledby="h-tasks">
+      <h2 id="h-tasks" class="r2-h">Three task examples of the same reusable pipeline</h2>
+      <p class="r2-lead">The same pipeline on three tasks, each from a single human demonstration recorded by the same two calibrated cameras: move a cube between two fixtures, hang a roll of tape on a mug tree, and put a nut on a bolt. The cube demo had depth; the tape and nut demos are colour video only. For those two, each object is a simple shape measured from both camera views, and its pose is tracked by fitting that shape&rsquo;s outline in both views at once. Everything after tracking is shared: the calibrated cameras, the robot model, warping the demo to new start poses, the planner&rsquo;s collision checks, the renderer and the randomization.</p>
+      <div class="r2-chips" role="tablist" aria-label="Choose a task">
+        <button class="r2-chip r2-task on" type="button" role="tab" aria-selected="true" data-task="cube">Cube between fixtures</button>
+        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="tape">Tape roll onto a mug tree</button>
+        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="nut">Nut onto a bolt</button>
+      </div>
+      <div class="r2-task-panels">
+      <div class="r2-task-panel" data-task="cube" role="tabpanel" aria-label="Cube between fixtures">
+        <video controls class="r2-media r2-task-vid" muted loop playsinline preload="none" poster="media/triptych.jpg" aria-label="Cube between fixtures: real demo, tracked object and rendered UR5e replay, side by side">
+          <source src="media/triptych_tall.mp4" type="video/mp4" media="(max-width:720px)">
+          <source src="media/triptych.mp4" type="video/mp4">
+        </video>
+        <figure class="r2-fig">
+          <video controls class="r2-media r2-task-vid" muted loop playsinline preload="none" poster="media/randomized.jpg" aria-label="Cube between fixtures: grid of randomized generated rollouts"><source src="media/randomized.mp4" type="video/mp4"></video>
+          <figcaption class="r2-cap">Generated cube rollouts, randomized start pose, lighting, camera pose and table look (front camera).</figcaption>
+        </figure>
+      </div>
+      <div class="r2-task-panel" data-task="tape" role="tabpanel" aria-label="Tape roll onto a mug tree" hidden>
+        <video controls class="r2-media r2-task-vid" muted loop playsinline preload="none" poster="media/tape_triptych.jpg" aria-label="Tape roll onto a mug tree: real demo, tracked object and rendered UR5e replay, side by side">
+          <source src="media/tape_triptych_tall.mp4" type="video/mp4" media="(max-width:720px)">
+          <source src="media/tape_triptych.mp4" type="video/mp4">
+        </video>
+        <figure class="r2-fig">
+          <video controls class="r2-media r2-task-vid" muted loop playsinline preload="none" poster="media/tape_randomized.jpg" aria-label="Tape roll onto a mug tree: grid of randomized generated rollouts"><source src="media/tape_randomized.mp4" type="video/mp4"></video>
+          <figcaption class="r2-cap">Generated tape rollouts: new roll start poses on the bench, the tree turned 240&ndash;260&deg;, randomized lighting, camera pose and table look.</figcaption>
+        </figure>
+      </div>
+      <div class="r2-task-panel" data-task="nut" role="tabpanel" aria-label="Nut onto a bolt" hidden>
+        <video controls class="r2-media r2-task-vid" muted loop playsinline preload="none" poster="media/nut_triptych.jpg" aria-label="Nut onto a bolt: real demo, tracked object and rendered UR5e replay, side by side">
+          <source src="media/nut_triptych_tall.mp4" type="video/mp4" media="(max-width:720px)">
+          <source src="media/nut_triptych.mp4" type="video/mp4">
+        </video>
+        <figure class="r2-fig">
+          <video controls class="r2-media r2-task-vid" muted loop playsinline preload="none" poster="media/nut_randomized.jpg" aria-label="Nut onto a bolt: grid of randomized generated rollouts"><source src="media/nut_randomized.mp4" type="video/mp4"></video>
+          <figcaption class="r2-cap">Generated nut rollouts: new nut start poses within reach, randomized lighting, camera pose and table look.</figcaption>
+        </figure>
+      </div>
+      </div>
+      <details class="story-detail"><summary>Task setup, engineering adjustments, and planning results</summary>
+      <div class="r2-res-wrap">
+        <table class="r2-res r2-cmp">
+          <caption>Rollouts pass when the planned motion has no IK error, joint-limit violation or collision with the bench or the fixture. The tape&rsquo;s rejections are fingertips reaching the bench as the roll tips up on its edge.</caption>
+          <thead><tr><th scope="col"></th><th scope="col">Cube</th><th scope="col">Tape roll</th><th scope="col">Nut</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Recording</th><td data-label="Cube">Colour + depth, front and right RealSense</td><td data-label="Tape roll">Colour only, same two cameras</td><td data-label="Nut">Colour only; the hand hides the nut from the right camera for about 1.3&nbsp;s</td></tr>
+            <tr><th scope="row">Object model</th><td data-label="Cube">Cut out of the phone-scan Gaussian splat</td><td data-label="Tape roll">Measured ring of tape on a core: 51&nbsp;mm radius, 24&nbsp;mm wide. Mug tree measured from both views</td><td data-label="Nut">Measured ring: 32&nbsp;mm across, 21&nbsp;mm hole, 16&nbsp;mm thick. Bolt stand measured from both views</td></tr>
+            <tr><th scope="row">Tracking</th><td data-label="Cube">Scanned mesh fitted to both depth images</td><td data-label="Tape roll">Shape outline fitted in both views at once</td><td data-label="Nut">The same, re-detected after fast moves; front view alone while hidden</td></tr>
+            <tr><th scope="row">Grasp</th><td data-label="Cube">From above, at the cube&rsquo;s 4 symmetric yaws</td><td data-label="Tape roll">Pinch the tape band from the top face, 12 positions around the rim</td><td data-label="Nut">From above, across the outside, 12 positions</td></tr>
+            <tr><th scope="row">Demo clean-up</th><td data-label="Cube">Level the cube; smallest yaw under its 90&deg; symmetry</td><td data-label="Tape roll">Tilt the roll the shorter way, using its end-for-end symmetry; release once it is 4.5&nbsp;cm onto the branch. The branch used faces away from the robot, so the twin&rsquo;s tree is turned 250&deg;</td><td data-label="Nut">Level; end centred on the rod (tracked 1.4&nbsp;mm off, 2.9&nbsp;mm of hole clearance) and lowered from above its tip. The human&rsquo;s start is out of reach, so starts move 14&nbsp;cm closer</td></tr>
+            <tr><th scope="row">Generated</th><td data-label="Cube"><span>448 / 448 pass</span></td><td data-label="Tape roll"><span>25 / 48 pass</span></td><td data-label="Nut"><span>48 / 48 pass</span></td></tr>
+          </tbody>
+        </table>
+      </div></details>
+      <p class="r2-lead r2-fig">The policy results use the cube task. The tape and nut examples show how the tracking and planning pipeline handles different object shapes and fixtures.</p>
     </section>
+<section class="r2-block" id="interpolation" aria-labelledby="h-traj">
+      <h2 id="h-traj" class="r2-h">Feature: interpolate one demonstration into new trajectories</h2>
+      <p class="r2-lead">From one demonstration the generator samples a distribution of object trajectories: each new start pose gets the tracked path warped to it over its first 60%, ending at the demonstrated place pose. Permuting the objects in the scene multiplies that again: every interpolated trajectory is checked against the inserted object and repaired where it collides.</p>
+      <div class="r2-chips" role="tablist" aria-label="Choose a task">
+        <button class="r2-chip r2-task on" type="button" role="tab" aria-selected="true" data-task="cube">Cube</button>
+        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="tape">Tape roll</button>
+        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="nut">Nut</button>
+      </div>
+      <div class="r2-task-panels">
+        <div class="r2-task-panel" data-task="cube" role="tabpanel" aria-label="Cube">
+        <div class="r2-pair">
+          <figure><img class="r2-media" src="media/traj3d_demo.jpg" alt="The tracked cube trajectory above the scanned bench, with coordinate frames along it" loading="lazy"><figcaption class="r2-cap">The tracked demo (teal), with 6-DoF cube frames along it.</figcaption></figure>
+          <figure><img class="r2-media" src="media/traj3d_fan.jpg" alt="Twelve interpolated cube trajectories fanning out from new start poses on the pick fixture" loading="lazy"><figcaption class="r2-cap">12 interpolated trajectories (amber) from new start poses (frames).</figcaption></figure>
+        </div>
+        <figure class="r2-fig">
+          <img class="r2-media" src="media/traj_fan.jpg" alt="The tracked demo trajectory and 64 interpolated variants drawn on the real camera view" loading="lazy">
+          <figcaption class="r2-cap">The same distribution on the real front camera view: the tracked demo (teal) and 64 sampled variants (amber).</figcaption>
+        </figure>
+        <h3 class="r2-sub">Permuting the collision objects</h3>
+        <p class="r2-lead">Three Google Scanned Objects, a bottle, a mug and a cereal box, placed on or beside the route. Red: interpolated trajectories whose plain motion collides with the object (the filter would drop them). Amber: the trajectories the generator keeps, repaired where needed.</p>
+        <div class="r2-trio">
+          <figure><img class="r2-media" src="media/traj3d_perm_sauce_bottle.jpg" alt="Bottle between the fixtures: colliding paths in red, repaired paths in amber arching over it" loading="lazy"><figcaption class="r2-cap">Bottle on the route: all 6 collide, all 6 repaired over it.</figcaption></figure>
+          <figure><img class="r2-media" src="media/traj3d_perm_mug.jpg" alt="Mug just off the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Mug just off the route: 6 collide, 3 repaired, 3 rejected (it blocks a segment repair keeps fixed: grasp, lift-off or set-down).</figcaption></figure>
+          <figure><img class="r2-media" src="media/traj3d_perm_cereal_box.jpg" alt="Cereal box between the robot and the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Cereal box on the arm&rsquo;s side: 6 collide, 4 repaired with the cube&rsquo;s other grasp yaw, 2 rejected.</figcaption></figure>
+        </div>
+        <div class="r2-stats r2-fig" role="list">
+          <div role="listitem"><b>48</b><span>trajectories: 8 placements of 3 objects &times; 6 starts</span></div>
+          <div role="listitem"><b>37</b><span>collide as generated</span></div>
+          <div role="listitem"><b>11 &rarr; 43</b><span>kept: filter only &rarr; with repair and grasp-yaw retry</span></div>
+          <div role="listitem"><b>5</b><span>still rejected: the object blocks a grasp or set-down</span></div>
+        </div>
+        <div class="r2-3d r2-fig" data-src="viewer/index.html?playbackPath=../media/traj_perm.viser&amp;initialCameraPosition=0.36,-1.12,0.34&amp;initialCameraLookAt=0.08,-0.74,0.06&amp;initialCameraUp=0,0,1" data-title="Interactive 3D view of the interpolated trajectories and object permutations">
+          <img src="media/traj3d_perm_sauce_bottle.jpg" alt="" loading="lazy">
+          <button class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;4&nbsp;MB)</button>
+        </div>
+        <p class="r2-cap">Interactive: the demo, the interpolated fan, then each object placement in turn with a cube riding one repaired trajectory.</p>
 
-    <section class="r2-block" id="planner" aria-labelledby="h-control-method">
-      <h2 id="h-control-method" class="r2-h">Inside the planner and learned policy</h2>
-      <h3 class="r2-sub">Obstacle-aware trajectory optimization</h3>
-      <p class="r2-lead">Warping a demonstration to a new start does not teach the generator to avoid an added obstacle. I approximate the arm, gripper, wrist-camera bracket, and held object with collision spheres against planes, cylinders, and boxes. A joint-space least-squares problem in jaxls balances trajectory deviation, velocity and acceleration smoothness, collision penalties, tool orientation, and joint and velocity limits. Levenberg&ndash;Marquardt solves from multiple initial paths bent over or around the obstacle.</p>
-      <p class="r2-lead">Strong pose constraints preserve task-critical segments around grasp, lift-off, set-down, and release. Candidate solutions undergo a denser collision check with a 5 mm obstacle-clearance threshold, and alternative grasps are tried before rejection. Recomputing the held object trajectory from the repaired arm motion keeps rendered observations consistent with action labels. This creates useful detours while preserving the task.</p>
-      <h3 class="r2-sub">Visual imitation learning and controlled evaluation</h3>
-      <p class="r2-lead">The cube policy uses behavior cloning with action chunks. Both camera views are cropped to 224 &times; 128 pixels and processed by a shared ImageNet-pretrained ResNet-18 backbone with per-view spatial-softmax keypoint heads. An MLP encodes seven joint positions; a final MLP predicts 16 steps of seven-dimensional joint targets. Training minimizes L1 error on normalized actions using AdamW, with random image shifts and brightness/contrast augmentation. The controller executes action chunks and repeatedly observes and replans.</p>
-      <p class="r2-lead">The architecture stays fixed across training datasets, and every policy is evaluated on the same 96 clean and 96 blocked-route scenes. Filtering retains examples whose original path already misses the obstacle; repair adds examples that actively detour around it. The resulting 4% versus 85% blocked-route success shows why generating the right motions matters alongside visual realism.</p>
-      <p class="r2-cap">Code: <a href="https://github.com/ur10/real2render2real-ur5e/blob/main/pipeline/scan_to_base_from_colmap.py">registration</a> &middot; <a href="https://github.com/ur10/real2render2real-ur5e/blob/main/pipeline/track_cube_rgbd.py">tracking</a> &middot; <a href="https://github.com/ur10/real2render2real-ur5e/blob/main/pipeline/demo_repair.py">trajectory repair</a> &middot; <a href="https://github.com/ur10/real2render2real-ur5e/blob/main/pipeline/policy.py">policy architecture</a></p>
+        </div>
+        <div class="r2-task-panel" data-task="tape" role="tabpanel" aria-label="Tape roll" hidden>
+          <div class="r2-pair">
+            <figure><img class="r2-media" src="media/tape_traj3d_demo.jpg" alt="The tracked tape-roll trajectory above the scanned bench, with coordinate frames along it" loading="lazy"><figcaption class="r2-cap">The tracked demo (teal) in the twin, where the mug tree is turned 250&deg;, with 6-DoF roll frames along it.</figcaption></figure>
+            <figure><img class="r2-media" src="media/tape_traj3d_fan.jpg" alt="Twelve interpolated tape-roll trajectories from new start poses on the bench" loading="lazy"><figcaption class="r2-cap">12 interpolated trajectories (amber) from new roll start poses (frames).</figcaption></figure>
+          </div>
+          <h3 class="r2-sub">Permuting the collision objects</h3>
+          <p class="r2-lead">The same three objects on or beside the roll&rsquo;s route to the tree. Red: trajectories whose plain motion collides. Amber: the ones the generator keeps, repaired where needed.</p>
+          <div class="r2-trio">
+            <figure><img class="r2-media" src="media/tape_traj3d_perm_sauce_bottle.jpg" alt="Bottle on the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Bottle on the route: all 6 collide, all 6 repaired, 2 with another grasp position.</figcaption></figure>
+            <figure><img class="r2-media" src="media/tape_traj3d_perm_mug.jpg" alt="Mug on the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Mug on the route: 6 collide, 4 repaired, 2 rejected (it blocks a segment repair keeps fixed).</figcaption></figure>
+            <figure><img class="r2-media" src="media/tape_traj3d_perm_cereal_box.jpg" alt="Cereal box on the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Cereal box on the route: 6 collide, 5 repaired, 1 rejected.</figcaption></figure>
+          </div>
+          <div class="r2-stats r2-fig" role="list">
+          <div role="listitem"><b>48</b><span>trajectories: 8 placements of 3 objects &times; 6 starts</span></div>
+          <div role="listitem"><b>48</b><span>collide as generated</span></div>
+          <div role="listitem"><b>0 &rarr; 29</b><span>kept: filter only &rarr; with repair and grasp retry</span></div>
+          <div role="listitem"><b>19</b><span>still rejected: 16 blocked a fixed segment, 3 found no path</span></div>
+          </div>
+  <div class="r2-3d r2-fig" data-src="viewer/index.html?playbackPath=../media/tape_traj_perm.viser&amp;initialCameraPosition=0.36,-1.06,0.44&amp;initialCameraLookAt=0.03,-0.75,0.13&amp;initialCameraUp=0,0,1" data-title="Interactive 3D view of the tape-roll trajectories and object permutations">
+          <img src="media/tape_traj3d_perm_sauce_bottle.jpg" alt="" loading="lazy">
+          <button class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;4&nbsp;MB)</button>
+        </div>
+          <p class="r2-cap">Interactive: the demo, the interpolated fan, then each object placement in turn with the roll riding one kept trajectory.</p>
+        </div>
+        <div class="r2-task-panel" data-task="nut" role="tabpanel" aria-label="Nut" hidden>
+          <div class="r2-pair">
+            <figure><img class="r2-media" src="media/nut_traj3d_demo.jpg" alt="The tracked nut trajectory from the bench to the bolt stand, with coordinate frames along it" loading="lazy"><figcaption class="r2-cap">The tracked demo (teal), with 6-DoF nut frames along it.</figcaption></figure>
+            <figure><img class="r2-media" src="media/nut_traj3d_fan.jpg" alt="Twelve interpolated nut trajectories from new start poses within reach" loading="lazy"><figcaption class="r2-cap">12 interpolated trajectories (amber) from new start poses within reach (frames).</figcaption></figure>
+          </div>
+          <figure class="r2-fig">
+            <img class="r2-media" src="media/nut_traj_fan.jpg" alt="The tracked nut trajectory and 64 interpolated variants drawn on the real camera view" loading="lazy">
+            <figcaption class="r2-cap">On the real front camera view: the tracked demo (teal), whose start is out of the UR5e&rsquo;s reach, and 64 sampled variants (amber) starting closer.</figcaption>
+          </figure>
+          <h3 class="r2-sub">Permuting the collision objects</h3>
+          <p class="r2-lead">The same three objects. On the nut&rsquo;s short route any of them blocks a segment the repair keeps fixed (all 6 trajectories rejected with the bottle there), so the placements shown are beside the route.</p>
+          <div class="r2-trio">
+            <figure><img class="r2-media" src="media/nut_traj3d_perm_sauce_bottle.jpg" alt="Bottle beside the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Bottle beside the route: 6 collide, 3 repaired, 1 valid with another grasp, 2 rejected.</figcaption></figure>
+            <figure><img class="r2-media" src="media/nut_traj3d_perm_mug.jpg" alt="Mug beside the route: no path collides" loading="lazy"><figcaption class="r2-cap">Mug beside the route: none of the 6 collide.</figcaption></figure>
+            <figure><img class="r2-media" src="media/nut_traj3d_perm_cereal_box.jpg" alt="Cereal box beside the route with colliding and repaired paths" loading="lazy"><figcaption class="r2-cap">Cereal box beside the route: 5 collide, all 5 repaired.</figcaption></figure>
+          </div>
+          <div class="r2-stats r2-fig" role="list">
+          <div role="listitem"><b>54</b><span>trajectories: 9 placements of 3 objects &times; 6 starts</span></div>
+          <div role="listitem"><b>40</b><span>collide as generated</span></div>
+          <div role="listitem"><b>14 &rarr; 34</b><span>kept: filter only &rarr; with repair and grasp retry</span></div>
+          <div role="listitem"><b>20</b><span>still rejected: the object blocks a fixed segment</span></div>
+          </div>
+  <div class="r2-3d r2-fig" data-src="viewer/index.html?playbackPath=../media/nut_traj_perm.viser&amp;initialCameraPosition=0.26,-1.00,0.30&amp;initialCameraLookAt=0.0,-0.72,0.07&amp;initialCameraUp=0,0,1" data-title="Interactive 3D view of the nut trajectories and object permutations">
+          <img src="media/nut_traj3d_perm_sauce_bottle.jpg" alt="" loading="lazy">
+          <button class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;4&nbsp;MB)</button>
+        </div>
+          <p class="r2-cap">Interactive: the demo, the interpolated fan, then each object placement in turn with the nut riding one kept trajectory.</p>
+        </div>
+      </div>
     </section>
-
-    <section class="r2-block r2-start" id="start" aria-labelledby="h-start">
+<section class="r2-block" id="randomization" aria-labelledby="h-rand">
+      <h2 id="h-rand" class="r2-h">Feature: perturb appearance and viewpoints</h2>
+      <p class="r2-lead">Each rollout re-samples the cube&rsquo;s start pose, warps the demonstrated path to it, and randomizes lighting, camera pose and table appearance. The background is a 360&deg; render of the lab from the same phone scan.</p>
+      <div class="r2-dist" role="list" aria-label="Data distribution clips">
+        <figure role="listitem"><video controls loop muted playsinline preload="none" poster="media/dist_r2r2r_front.jpg" aria-label="Start frames of generated rollouts, front camera"><source src="media/dist_r2r2r_front.mp4" type="video/mp4"></video><figcaption>Front camera</figcaption></figure>
+        <figure role="listitem"><video controls loop muted playsinline preload="none" poster="media/dist_r2r2r_right.jpg" aria-label="Start frames of generated rollouts, right camera"><source src="media/dist_r2r2r_right.mp4" type="video/mp4"></video><figcaption>Right camera</figcaption></figure>
+        <figure role="listitem"><video controls loop muted playsinline preload="none" poster="media/dist_bottle_front.jpg" aria-label="Start frames of generated rollouts with the bottle, front camera"><source src="media/dist_bottle_front.mp4" type="video/mp4"></video><figcaption>With the bottle, front</figcaption></figure>
+        <figure role="listitem"><video controls loop muted playsinline preload="none" poster="media/dist_bottle_right.jpg" aria-label="Start frames of generated rollouts with the bottle, right camera"><source src="media/dist_bottle_right.mp4" type="video/mp4"></video><figcaption>With the bottle, right</figcaption></figure>
+      </div>
+      <p class="r2-cap">Data distribution: every frame is the first frame of a different generated rollout (448 without the bottle, 225 with it), so the clips flick through the spread of cube start poses, lighting, camera poses, table looks and bottle placements.</p>
+      <figure>
+        <video controls class="r2-media" loop muted playsinline preload="none" poster="media/randomized.jpg?v=2" aria-label="Grid of randomized generated rollouts"><source src="media/randomized.mp4?v=2" type="video/mp4"></video>
+        <figcaption class="r2-cap">Generated rollouts from the single demonstration (front camera).</figcaption>
+      </figure>
+    </section>
+<section class="r2-block" id="embodiments" aria-labelledby="h-emb">
+      <h2 id="h-emb" class="r2-h">Feature: retarget object motion to another robot</h2>
+      <p class="r2-lead">The generated robot motion comes from the cube&rsquo;s motion and a grasp on it, not from a recorded robot motion, so the same tracked trajectory retargets to any arm that can reach it. The UR5e and a UR10e on the same bench mount, and a Franka Panda standing on the table, reproduce it in a kinematic replay using the demo&rsquo;s grasp. The reported error below 0.01&nbsp;mm measures the numerical IK fit to the target poses.</p>
+      <div class="r2-trio r2-emb-row">
+        <figure><img class="r2-media" src="media/emb_ur5e.jpg" alt="UR5e + Robotiq 2F-85 lifting the cube off the pick fixture on the scanned bench" loading="lazy"><figcaption class="r2-cap">UR5e + Robotiq 2F-85</figcaption></figure>
+        <figure><img class="r2-media" src="media/emb_ur10e.jpg" alt="UR10e + Robotiq 2F-85 lifting the cube off the pick fixture on the scanned bench" loading="lazy"><figcaption class="r2-cap">UR10e + Robotiq 2F-85</figcaption></figure>
+        <figure><img class="r2-media" src="media/emb_panda.jpg" alt="Franka Panda + Franka Hand lifting the cube off the pick fixture on the scanned bench" loading="lazy"><figcaption class="r2-cap">Franka Panda + Franka Hand</figcaption></figure>
+      </div>
+      <div class="r2-chips" role="group" aria-label="Arm shown in the 3D view">
+        <button type="button" class="r2-chip r2-emb on" aria-pressed="true" data-src="viewer/index.html?playbackPath=../media/emb_ur5e.viser&amp;initialCameraPosition=0.62,-1.32,0.5&amp;initialCameraLookAt=0.05,-0.48,0.14&amp;initialCameraUp=0,0,1" data-poster="media/emb_ur5e.jpg" data-title="Interactive 3D replay: UR5e + Robotiq 2F-85">UR5e</button>
+        <button type="button" class="r2-chip r2-emb" aria-pressed="false" data-src="viewer/index.html?playbackPath=../media/emb_ur10e.viser&amp;initialCameraPosition=0.62,-1.32,0.5&amp;initialCameraLookAt=0.05,-0.48,0.14&amp;initialCameraUp=0,0,1" data-poster="media/emb_ur10e.jpg" data-title="Interactive 3D replay: UR10e + Robotiq 2F-85">UR10e</button>
+        <button type="button" class="r2-chip r2-emb" aria-pressed="false" data-src="viewer/index.html?playbackPath=../media/emb_panda.viser&amp;initialCameraPosition=0.62,-1.32,0.5&amp;initialCameraLookAt=0.05,-0.48,0.14&amp;initialCameraUp=0,0,1" data-poster="media/emb_panda.jpg" data-title="Interactive 3D replay: Franka Panda + Franka Hand">Franka Panda</button>
+      </div>
+      <div id="r2-emb3d" class="r2-3d r2-fig" data-src="viewer/index.html?playbackPath=../media/emb_ur5e.viser&amp;initialCameraPosition=0.62,-1.32,0.5&amp;initialCameraLookAt=0.05,-0.48,0.14&amp;initialCameraUp=0,0,1" data-title="Interactive 3D replay: UR5e + Robotiq 2F-85">
+        <img src="media/emb_ur5e.jpg" alt="" loading="lazy">
+        <button class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;3.5&nbsp;MB)</button>
+      </div>
+    </section>
+<section class="r2-block" id="replay" aria-labelledby="h-3d">
+      <h2 id="h-3d" class="r2-h">Interactive 3D Replay</h2>
+      <p class="r2-lead">Explore a generated robot demonstration inside the reconstructed workspace. Choose a task, load the replay, then drag to look around the robot and scroll to zoom. The two camera frames show the views used to generate training images.</p>
+      <div class="r2-chips" role="tablist" aria-label="Choose a task">
+        <button class="r2-chip r2-task on" type="button" role="tab" aria-selected="true" data-task="cube">Cube</button>
+        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="tape">Tape roll</button>
+        <button class="r2-chip r2-task" type="button" role="tab" aria-selected="false" data-task="nut">Nut</button>
+      </div>
+      <div class="r2-task-panels">
+        <div class="r2-task-panel" data-task="cube" role="tabpanel" aria-label="Cube">
+  <div id="r2-3d" class="r2-3d" data-src="viewer/index.html?playbackPath=../media/ur5e_cube_replay.viser&amp;initialCameraPosition=0.42,-1.32,0.42&amp;initialCameraLookAt=0.08,-0.7,0.06&amp;initialCameraUp=0,0,1">
+        <img src="media/viewer_poster.jpg" alt="Still of the 3D replay: UR5e carrying the cube above the scanned bench" loading="lazy">
+        <button id="r2-load3d" class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;10&nbsp;MB)</button>
+      </div>
+        </div>
+        <div class="r2-task-panel" data-task="tape" role="tabpanel" aria-label="Tape roll" hidden>
+        <div class="r2-3d" data-src="viewer/index.html?playbackPath=../media/tape_replay.viser&amp;initialCameraPosition=0.55,-1.30,0.62&amp;initialCameraLookAt=0.05,-0.72,0.12&amp;initialCameraUp=0,0,1" data-title="Interactive 3D replay of a generated tape-roll demonstration">
+          <img src="media/tape_viewer_poster.jpg" alt="Still of the 3D replay: UR5e hanging the tape roll on the mug tree above the scanned bench" loading="lazy">
+          <button class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;5&nbsp;MB)</button>
+        </div>
+        </div>
+        <div class="r2-task-panel" data-task="nut" role="tabpanel" aria-label="Nut" hidden>
+        <div class="r2-3d" data-src="viewer/index.html?playbackPath=../media/nut_replay.viser&amp;initialCameraPosition=0.45,-1.25,0.50&amp;initialCameraLookAt=0.02,-0.74,0.08&amp;initialCameraUp=0,0,1" data-title="Interactive 3D replay of a generated nut demonstration">
+          <img src="media/nut_viewer_poster.jpg" alt="Still of the 3D replay: UR5e above the bolt stand after placing the nut" loading="lazy">
+          <button class="r2-load3d" type="button"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-box"/></svg>Load interactive 3D (&asymp;5&nbsp;MB)</button>
+        </div>
+        </div>
+      </div>
+    </section></div>
+</details>
+<details class="r2-dive">
+<summary><span><strong>80-second pipeline walkthrough</strong><span class="r2-dive-description">A chaptered video from capture and reconstruction to training and evaluation.</span></span></summary>
+<div class="r2-dive-body"><section class="r2-block r2-pipe" id="r2-pipeline" aria-labelledby="h-pipe">
+      <h2 id="h-pipe" class="r2-h">The whole pipeline in 80 seconds</h2>
+      <p class="r2-lead">Follow the reusable workflow from capture to training. The three tasks illustrate different perception inputs; the cube provides the learned-policy evaluation. Select a chapter to jump to it.</p>
+      <video id="r2-pipe-v" class="r2-pipe-v" controls muted playsinline preload="none" poster="media/pipeline_wide.jpg" data-tall-poster="media/pipeline_tall.jpg" aria-label="Pipeline video: phone scan, learned 3D segmentation, SuGaR mesh, measured shapes for the tape and nut, tracking, planning, generation, obstacle repair and policy results, with the models and numbers at each stage">
+        <source src="media/pipeline_tall.mp4" type="video/mp4" media="(max-width:640px)">
+        <source src="media/pipeline_wide.mp4" type="video/mp4">
+      </video>
+      <ol class="r2-pipe-ch" aria-label="Video chapters">
+        <li><button type="button" data-t="0"><span>0:00</span><b>Input</b><em>A phone scan, and one human demo per task: cube (RGB-D), tape roll and nut (RGB)</em></button></li>
+        <li><button type="button" data-t="5.2"><span>0:05</span><b>Scan</b><em>COLMAP poses and a Gaussian splat, registered to the robot frame</em></button></li>
+        <li><button type="button" data-t="14.2"><span>0:14</span><b>Segment &middot; cube</b><em>GARField (SAM) + DiG (DINOv2), then a metric cut</em></button></li>
+        <li><button type="button" data-t="22.7"><span>0:22</span><b>Mesh &middot; cube</b><em>SuGaR surface, cleaned to the 3,965-triangle sim and ICP asset</em></button></li>
+        <li><button type="button" data-t="30.9"><span>0:30</span><b>Shapes &middot; tape, nut</b><em>Measured rings fitted to colour silhouettes in two views</em></button></li>
+        <li><button type="button" data-t="38.4"><span>0:38</span><b>Track</b><em>Depth ICP of the SuGaR mesh; two-view silhouette fits</em></button></li>
+        <li><button type="button" data-t="48"><span>0:48</span><b>Plan</b><em>Symmetric grasps, whole-trajectory IK in JAX</em></button></li>
+        <li><button type="button" data-t="54.7"><span>0:54</span><b>Generate</b><em>IsaacLab renders: 448/448, 25/48, 48/48 valid</em></button></li>
+        <li><button type="button" data-t="62.7"><span>1:02</span><b>Repair</b><em>Trajectory optimization around an added bottle: 5 &rarr; 17</em></button></li>
+        <li><button type="button" data-t="69.2"><span>1:09</span><b>Train</b><em>ResNet-18 policy: 3% &rarr; 94%, 4% &rarr; 85% in the twin</em></button></li>
+      </ol>
+    </section></div>
+</details>
+<details class="r2-dive">
+<summary><span><strong>Reproduce & adapt</strong><span class="r2-dive-description">Setup instructions, generation commands, required task inputs and limitations.</span></span></summary>
+<div class="r2-dive-body"><section class="r2-block r2-start" id="start" aria-labelledby="h-start">
       <h2 id="h-start" class="r2-h">Start with an example. Adapt it to your task.</h2>
       <p class="r2-lead">Use the supplied bench calibration, scene assets, and tracked cube motion for your first run. Once replay works, enable augmentation, add obstacles, and connect the generated dataset to training. Then replace the task inputs with your own.</p>
       <div class="r2-method-map">
@@ -632,12 +609,12 @@ OMNI_KIT_ACCEPT_EULA=YES bash launchers/generate.sh \
         </tbody>
       </table></div>
       <p class="r2-note">This is a research pipeline with working task examples, not a task-agnostic one-command installer. New objects, robot embodiments, and contact-rich tasks can require code changes. The current replay attaches objects to the gripper and does not model contact dynamics; real-robot transfer needs separate validation.</p>
-    </section>
-</div>
+    </section></div>
+</details>
+  </div>
 </main>
-
 <footer class="p-foot"><span><a href="../../">← Utkarsh Rai</a></span><span><a href="mailto:rai.ut@northeastern.edu">rai.ut@northeastern.edu</a></span></footer>
-<script src="r2.js?v=20261125" defer></script>
+<script src="r2.js?v=20261207" defer></script>
 <script src="../../site.js?v=20261126" defer></script>
 </body>
 </html>
